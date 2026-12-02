@@ -169,16 +169,46 @@ public static class BmFont
     /// </remarks>
     /// <param name="fontData">Raw TTF/OTF/WOFF/WOFF2 file bytes.</param>
     /// <param name="options">Generation options, or null for defaults.</param>
-    /// <param name="overflowPolicy">What to do when a new glyph does not fit (default: grow the page).</param>
+    /// <param name="overflowPolicy">What to do when a new glyph does not fit (default: grow the page).
+    /// With an <paramref name="atlas"/>, the atlas's policy applies; passing a different
+    /// non-default policy throws <see cref="ArgumentException"/>.</param>
+    /// <param name="atlas">An <see cref="IncrementalAtlas"/> shared with other fonts, or null for
+    /// an atlas of this font's own. With an atlas, the font packs into it and the font's own
+    /// <see cref="FontGeneratorOptions.MaxTextureWidth"/>/<see cref="FontGeneratorOptions.MaxTextureHeight"/>
+    /// are ignored.</param>
     public static BmFontIncrementalSession BeginIncremental(
         byte[] fontData,
         FontGeneratorOptions? options = null,
-        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow)
+        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow,
+        IncrementalAtlas? atlas = null)
     {
         ArgumentNullException.ThrowIfNull(fontData);
         options ??= new FontGeneratorOptions();
         ValidateIncrementalOptions(options);
-        return BmFontIncrementalSession.Begin(fontData, options, overflowPolicy);
+        if (atlas is null)
+            return BmFontIncrementalSession.Begin(fontData, options, overflowPolicy);
+
+        if (overflowPolicy != AdditionOverflowPolicy.Grow && overflowPolicy != atlas.OverflowPolicy)
+            throw new ArgumentException(
+                $"Overflow policy {overflowPolicy} conflicts with the atlas's {atlas.OverflowPolicy}. " +
+                "With an atlas, set the policy on the IncrementalAtlas.",
+                nameof(overflowPolicy));
+        return BmFontIncrementalSession.Begin(fontData, options, atlas);
+    }
+
+    /// <summary>
+    /// Starts an empty <see cref="BmFontIncrementalSession"/> packing into
+    /// <paramref name="atlas"/>, which other fonts may share. See
+    /// <see cref="BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/>.
+    /// </summary>
+    /// <param name="fontData">Raw TTF/OTF/WOFF/WOFF2 file bytes.</param>
+    /// <param name="options">Generation options, or null for defaults.</param>
+    /// <param name="atlas">The atlas to pack into; it holds the page-size cap and overflow policy.</param>
+    public static BmFontIncrementalSession BeginIncremental(
+        byte[] fontData, FontGeneratorOptions? options, IncrementalAtlas atlas)
+    {
+        ArgumentNullException.ThrowIfNull(atlas);
+        return BeginIncremental(fontData, options, atlas.OverflowPolicy, atlas);
     }
 
     /// <summary>
@@ -188,7 +218,7 @@ public static class BmFont
     /// glyphs are placed without moving anything already there. <paramref name="options"/>
     /// must be the same settings the model was generated with — padding, spacing, size and
     /// outline mismatches throw <see cref="ArgumentException"/>. See
-    /// <see cref="BeginIncremental"/> for the options unsupported in a session.
+    /// <see cref="BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/> for the options unsupported in a session.
     /// </summary>
     /// <remarks>
     /// <see cref="FontGeneratorOptions.Bold"/>, <see cref="FontGeneratorOptions.Italic"/> and

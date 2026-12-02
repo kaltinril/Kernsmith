@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `IncrementalAtlas` lets several fonts (different faces, sizes or styles) share one atlas and each add glyphs at runtime: pass the same atlas to `BmFont.BeginIncremental` for each font. Placed glyphs of any font never move. The atlas holds the size cap and the `AdditionOverflowPolicy` (all three apply to the whole atlas); each font's own `MaxTextureWidth`/`MaxTextureHeight` is ignored.
+
 ## [0.29.0] - 2026-11-23
 
 Code that catches `InvalidOperationException` for an oversized glyph must change (see Changed). FreeType color, LCD and no-anti-aliasing output changes, so regenerate those fonts and check them.

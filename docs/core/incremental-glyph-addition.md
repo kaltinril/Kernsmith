@@ -185,10 +185,38 @@ After a `Grow`, the result reports `PageGrown = true` with the new `PageWidth`/`
 reallocate the texture and copy the old contents to `(0, 0)` — old pixels never move. After a
 `NewPage`, `PageCount` increases and new glyphs may carry a higher `PageIndex`.
 
+## Several fonts in one atlas
+
+Create an `IncrementalAtlas` and pass it to `BeginIncremental` for each font (different faces,
+sizes or styles). Each call returns an ordinary `BmFontIncrementalSession`, so adds, results and
+the blit contract are the same as above, and all fonts' glyphs land in the same page coordinates.
+
+```csharp
+var atlas = new IncrementalAtlas(maxWidth: 1024, maxHeight: 1024);
+using var body = BmFont.BeginIncremental(robotoBytes, new FontGeneratorOptions { Size = 16 }, atlas);
+using var title = BmFont.BeginIncremental(notoBytes, new FontGeneratorOptions { Size = 32, Bold = true }, atlas);
+
+var a = body.AddGlyphs("Hello");
+var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
+// body.CurrentModel and title.CurrentModel are two .fnt models over the same pages.
+```
+
+- The atlas holds the size cap and the overflow policy (`new IncrementalAtlas(maxWidth,
+  maxHeight, overflowPolicy)`, default `Grow`). Each font's own `MaxTextureWidth`/`MaxTextureHeight`
+  is ignored, and passing `BeginIncremental` a non-default policy that differs from the atlas's
+  throws `ArgumentException`.
+- When one font's add grows the page, every font's `PageWidth`/`PageHeight` and model
+  `scaleW`/`scaleH` change; that add's result reports `PageGrown`. Under `NewPage`, every font's
+  model gains the page. The atlas's own `PageWidth`/`PageHeight`/`PageCount` track the same values.
+- The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it,
+  within the atlas's cap.
+- Each font packs with its own padding and spacing.
+- There is no shared resume: start a new shared session to rebuild after a restart.
+
 ## v1 limitations
 
 - **One session = one set of settings.** Every add uses the options the session was started
-  with; mixing sizes or styles in one atlas means one session (and one atlas) per style.
+  with; to mix sizes or styles in one atlas, use [a shared atlas](#several-fonts-in-one-atlas).
 - Not supported in a session (throws at `BeginIncremental`/`ResumeIncremental`): `Variants`,
   `ChannelPacking`, `TargetRegion` and `CustomGlyphs`.
 - **A custom `Channels` layout is supported.** Added glyphs get their routed outline and shadow layers,
