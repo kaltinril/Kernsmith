@@ -110,7 +110,7 @@ How does KernSmith compare to other bitmap font generators?
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Custom Glyph Images** | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | **Font Fallback/Substitution** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Multi-Font Atlas** | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| **Multi-Font Atlas** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **GUI** | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | **Engine-Specific Exports** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
 
