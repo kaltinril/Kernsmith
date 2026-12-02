@@ -125,7 +125,7 @@ RasterizerBackend enum:
 **Limitations**:
 
 - Windows only.
-- Color fonts and variable fonts are stubbed but not yet implemented. `DirectWriteCapabilities.SupportsColorFonts` and `SupportsVariableFonts` both return `false` (see `DirectWriteCapabilities.cs`), so the core pipeline never invokes the color/variable code paths. The `SetVariationAxes` and `SelectColorPalette` methods exist and accept their arguments, but only store the values — they have no rendering effect yet (no `TranslateColorGlyphRun` or `IDWriteFontFace5` axis implementation). Verified against `DirectWriteRasterizer.cs` and `DirectWriteCapabilities.cs` as of KernSmith 0.22.0.
+- Color fonts and variable fonts are not implemented. `DirectWriteCapabilities.SupportsColorFonts` and `SupportsVariableFonts` both return `false`, so the core pipeline never invokes the color/variable code paths, and `SetVariationAxes` and `SelectColorPalette` throw `NotSupportedException` (there is no `TranslateColorGlyphRun` or `IDWriteFontFace5` axis implementation).
 - No SDF or outline stroke support.
 - Anti-alias limited to None and Grayscale.
 - Returns `null` for `GetFontMetrics` (delegates to shared OS/2 parser) because DirectWrite's `DWRITE_FONT_METRICS` uses hhea typographic values that produce incorrect `lineHeight` for many fonts.

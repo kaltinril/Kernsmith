@@ -46,9 +46,8 @@ var result = BmFont.Builder()
 
 | Namespace | What you find here |
 |-----------|--------------------|
-| `KernSmith` | `BmFont`, `BmFontBuilder`, `FontGeneratorOptions`, `CharacterSet`, enums, and the exception types |
-| `KernSmith.Output` | `BmFontResult` |
+| `KernSmith` | `BmFont`, `BmFontBuilder`, `FontGeneratorOptions`, `CharacterSet`, `BmFontIncrementalSession`, `IncrementalAtlas`, enums, and the exception types |
+| `KernSmith.Output` | `BmFontResult`, `GlyphAdditionResult` |
 | `KernSmith.Output.Model` | `BmFontModel` and its blocks (`InfoBlock`, `CommonBlock`, `CharEntry`, `PageEntry`, `KerningEntry`, `ExtendedMetadata`) |
 | `KernSmith.Atlas` | `AtlasPage`, `PixelFormat` |
 
-> All public types in this guide were verified against the source for KernSmith 0.22.0.
