@@ -16,12 +16,12 @@ namespace KernSmith;
 /// </summary>
 /// <remarks>
 /// <para><b>Not thread-safe.</b> All members must be called from one thread at a time.</para>
-/// <para>Created via <see cref="BmFont.BeginIncremental"/> (empty session; the first
+/// <para>Created via <see cref="BmFont.BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/> (empty session; the first
 /// <see cref="AddGlyphs(string)"/> sizes the atlas exactly as
 /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/>
 /// would) or <see cref="BmFont.ResumeIncremental"/> (occupancy recovered from an existing
-/// <see cref="BmFontModel"/>), or returned by <see cref="BmFontSharedAtlasSession.AddFont"/>
-/// (one font in an atlas shared with other fonts; page size and count are the shared atlas's).</para>
+/// <see cref="BmFontModel"/>). Begin with an <see cref="IncrementalAtlas"/> to share one atlas
+/// with other fonts; page size and count are then the shared atlas's.</para>
 /// <para>Additions always pack with MaxRects. A <see cref="PackingAlgorithm.Skyline"/>
 /// configuration — or a custom <see cref="FontGeneratorOptions.Packer"/> — falls back to
 /// MaxRects for additions: arbitrary packer state cannot be reconstructed from occupied
@@ -90,7 +90,7 @@ public sealed class BmFontIncrementalSession : IDisposable
 
     internal static BmFontIncrementalSession Begin(
         byte[] fontData, FontGeneratorOptions options, AdditionOverflowPolicy overflowPolicy)
-        => Begin(fontData, options, new IncrementalAtlas(overflowPolicy, options.MaxTextureWidth, options.MaxTextureHeight));
+        => Begin(fontData, options, new IncrementalAtlas(options.MaxTextureWidth, options.MaxTextureHeight, overflowPolicy));
 
     /// <summary>
     /// Starts an empty session packing into <paramref name="atlas"/>, which may already hold
@@ -154,7 +154,7 @@ public sealed class BmFontIncrementalSession : IDisposable
             fontData, options, systemFontName: null, subsetToCharacterSet: false);
         try
         {
-            var atlas = new IncrementalAtlas(overflowPolicy, options.MaxTextureWidth, options.MaxTextureHeight);
+            var atlas = new IncrementalAtlas(options.MaxTextureWidth, options.MaxTextureHeight, overflowPolicy);
             var session = new BmFontIncrementalSession(prepared, options, atlas,
                 existingInfo: existing.Info, existingPages: existing.Pages);
             atlas.AddMember(session);

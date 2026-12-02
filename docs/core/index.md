@@ -36,7 +36,7 @@ The main entry point. Provides static methods for font generation:
 - <xref:KernSmith.BmFont>.Load() -- load an existing `.fnt` file with atlas pages
 - <xref:KernSmith.BmFont>.GenerateBatch() -- parallel batch generation
 - <xref:KernSmith.BmFont>.BeginIncremental() / .ResumeIncremental() -- start a <xref:KernSmith.BmFontIncrementalSession> for [runtime glyph addition](incremental-glyph-addition.md) without moving existing placements
-- <xref:KernSmith.BmFont>.BeginSharedAtlas() -- start a <xref:KernSmith.BmFontSharedAtlasSession>: several fonts growing at runtime in [one shared atlas](incremental-glyph-addition.md#several-fonts-in-one-atlas)
+- <xref:KernSmith.IncrementalAtlas> -- pass one to BeginIncremental() for several fonts growing at runtime in [one shared atlas](incremental-glyph-addition.md#several-fonts-in-one-atlas)
 - <xref:KernSmith.BmFont>.RegisterFont() -- register raw font data for use with `GenerateFromSystem()` on platforms without system font access
 - <xref:KernSmith.BmFont>.UnregisterFont() -- remove a previously registered font
 - <xref:KernSmith.BmFont>.ClearRegisteredFonts() -- remove all registered fonts

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `BmFont.BeginSharedAtlas` starts a `BmFontSharedAtlasSession`, where several fonts (different faces, sizes or styles) share one atlas and each adds glyphs at runtime. `AddFont` returns a `BmFontIncrementalSession` per font; placed glyphs of any font never move, and all three `AdditionOverflowPolicy` values apply to the whole atlas. The session's `maxTextureWidth`/`maxTextureHeight` cap the shared page; each font's own maximum is ignored.
+- `IncrementalAtlas` lets several fonts (different faces, sizes or styles) share one atlas and each add glyphs at runtime: pass the same atlas to `BmFont.BeginIncremental` for each font. Placed glyphs of any font never move. The atlas holds the size cap and the `AdditionOverflowPolicy` (all three apply to the whole atlas); each font's own `MaxTextureWidth`/`MaxTextureHeight` is ignored.
 
 ## [0.29.0] - 2026-11-23
 

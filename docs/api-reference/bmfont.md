@@ -61,7 +61,7 @@ the session API, the blit contract, and overflow policies.
 |--------|-------------|
 | `BeginIncremental(byte[] fontData, FontGeneratorOptions? options = null, AdditionOverflowPolicy overflowPolicy = Grow)` | Start an empty session; the first `AddGlyphs` sizes the atlas exactly as `Generate` would. |
 | `ResumeIncremental(byte[] fontData, FontGeneratorOptions options, BmFontModel existing, AdditionOverflowPolicy overflowPolicy = Grow)` | Resume from an existing model (e.g. a loaded `.fnt`); occupancy, characters, and kerning are recovered from it. Options must match the ones the model was generated with. |
-| `BeginSharedAtlas(AdditionOverflowPolicy overflowPolicy = Grow, int maxTextureWidth = 1024, int maxTextureHeight = 1024)` | Start a `BmFontSharedAtlasSession`: several fonts in one atlas, capped at the session's max size (each font's own max is ignored). `AddFont(byte[] fontData, FontGeneratorOptions? options = null)` returns each font's `BmFontIncrementalSession`. |
+| `BeginIncremental(byte[] fontData, FontGeneratorOptions? options, IncrementalAtlas atlas)` | Start a session packing into an `IncrementalAtlas` shared with other fonts. The atlas (`new IncrementalAtlas(int maxWidth, int maxHeight, AdditionOverflowPolicy overflowPolicy = Grow)`) holds the size cap and policy; the font's own `MaxTextureWidth`/`MaxTextureHeight` are ignored. The four-argument `BeginIncremental` also takes an optional `atlas`. |
 
 ## Generating from a config file
 

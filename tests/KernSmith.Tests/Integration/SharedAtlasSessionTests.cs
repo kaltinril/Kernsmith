@@ -4,7 +4,7 @@ using Shouldly;
 namespace KernSmith.Tests.Integration;
 
 /// <summary>
-/// <see cref="BmFontSharedAtlasSession"/>: several fonts growing glyph by glyph in one
+/// <see cref="IncrementalAtlas"/>: several incremental sessions growing glyph by glyph in one
 /// shared atlas, with stable packing across every font.
 /// </summary>
 [Collection("RasterizerFactory")]
@@ -71,38 +71,40 @@ public class SharedAtlasSessionTests
     }
 
     [Fact]
-    public void AddFont_TwoFacesAndSizes_ShareOnePage()
+    public void SharedAtlas_TwoFacesAndSizes_ShareOnePage()
     {
-        using var shared = BmFont.BeginSharedAtlas();
+        var atlas = new IncrementalAtlas(1024, 1024);
         var options = new[] { Options(32), Options(20) };
-        var roboto = shared.AddFont(Roboto(), options[0]);
-        var noto = shared.AddFont(NotoSans(), options[1]);
+        using var roboto = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var noto = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
 
         roboto.AddGlyphs("ASDF");
         noto.AddGlyphs("xyz");
 
-        shared.PageCount.ShouldBe(1);
+        atlas.PageCount.ShouldBe(1);
         foreach (var font in new[] { roboto, noto })
         {
             var model = font.CurrentModel;
             model.Common.Pages.ShouldBe(1);
-            model.Common.ScaleW.ShouldBe(shared.PageWidth);
-            model.Common.ScaleH.ShouldBe(shared.PageHeight);
+            model.Common.ScaleW.ShouldBe(atlas.PageWidth);
+            model.Common.ScaleH.ShouldBe(atlas.PageHeight);
             model.Characters.ShouldAllBe(c => c.Page == 0);
         }
         roboto.CurrentModel.Characters.Count.ShouldBe(4);
         noto.CurrentModel.Characters.Count.ShouldBe(3);
         roboto.CurrentModel.Info.Face.ShouldNotBe(noto.CurrentModel.Info.Face);
 
-        ShouldNotOverlap(Cells(new[] { roboto, noto }, options), shared.PageWidth, shared.PageHeight);
+        ShouldNotOverlap(Cells(new[] { roboto, noto }, options), atlas.PageWidth, atlas.PageHeight);
     }
 
     [Fact]
     public void AddGlyphs_InterleavedAcrossFonts_NeverMovesExistingPlacements()
     {
-        using var shared = BmFont.BeginSharedAtlas();
+        var atlas = new IncrementalAtlas(1024, 1024);
         var options = new[] { Options(32), Options(24) };
-        var fonts = new[] { shared.AddFont(Roboto(), options[0]), shared.AddFont(NotoSans(), options[1]) };
+        using var roboto = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var noto = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
+        var fonts = new[] { roboto, noto };
 
         var steps = new (int Font, string Chars)[]
         {
@@ -115,7 +117,7 @@ public class SharedAtlasSessionTests
             var cells = Cells(fonts, options);
             var after = Positions(cells);
             ShouldKeepPositions(before, after);
-            ShouldNotOverlap(cells, shared.PageWidth, shared.PageHeight);
+            ShouldNotOverlap(cells, atlas.PageWidth, atlas.PageHeight);
             before = after;
         }
     }
@@ -123,14 +125,14 @@ public class SharedAtlasSessionTests
     [Fact]
     public void AddGlyphs_MixedPaddingAndSpacing_EachFontUsesItsOwn()
     {
-        using var shared = BmFont.BeginSharedAtlas();
+        var atlas = new IncrementalAtlas(1024, 1024);
         var options = new[]
         {
             Options(32, new Padding(3, 2, 1, 4), new Spacing(0, 0)),
             Options(24, Padding.Zero, new Spacing(5, 6)),
         };
-        var padded = shared.AddFont(Roboto(), options[0]);
-        var spaced = shared.AddFont(NotoSans(), options[1]);
+        using var padded = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var spaced = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
 
         var paddedResult = padded.AddGlyphs("ASDF");
         var spacedResult = spaced.AddGlyphs("ASDF");
@@ -148,20 +150,20 @@ public class SharedAtlasSessionTests
         padded.CurrentModel.Info.Padding.ShouldBe(options[0].Padding);
         spaced.CurrentModel.Info.Spacing.ShouldBe(options[1].Spacing);
 
-        ShouldNotOverlap(Cells(new[] { padded, spaced }, options), shared.PageWidth, shared.PageHeight);
+        ShouldNotOverlap(Cells(new[] { padded, spaced }, options), atlas.PageWidth, atlas.PageHeight);
     }
 
     [Fact]
     public void Grow_OtherFontOverflows_EveryModelReportsGrownPageAndNothingMoves()
     {
-        using var shared = BmFont.BeginSharedAtlas(AdditionOverflowPolicy.Grow);
+        var atlas = new IncrementalAtlas(1024, 1024, AdditionOverflowPolicy.Grow);
         var options = new[] { Options(32), Options(48) };
-        var roboto = shared.AddFont(Roboto(), options[0]);
-        var noto = shared.AddFont(NotoSans(), options[1]);
+        using var roboto = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var noto = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
 
         roboto.AddGlyphs("ASDF");
-        var initialWidth = shared.PageWidth;
-        var initialHeight = shared.PageHeight;
+        var initialWidth = atlas.PageWidth;
+        var initialHeight = atlas.PageHeight;
         var robotoModelBefore = roboto.CurrentModel; // cached before the other font grows the page
         robotoModelBefore.Common.ScaleW.ShouldBe(initialWidth);
         var before = Positions(Cells(new[] { roboto, noto }, options));
@@ -171,9 +173,9 @@ public class SharedAtlasSessionTests
         result.PageGrown.ShouldBeTrue();
         result.PageCount.ShouldBe(1);
         (result.PageWidth * result.PageHeight).ShouldBeGreaterThan(initialWidth * initialHeight);
-        shared.PageWidth.ShouldBe(result.PageWidth);
-        shared.PageHeight.ShouldBe(result.PageHeight);
-        shared.PageCount.ShouldBe(1);
+        atlas.PageWidth.ShouldBe(result.PageWidth);
+        atlas.PageHeight.ShouldBe(result.PageHeight);
+        atlas.PageCount.ShouldBe(1);
 
         foreach (var font in new[] { roboto, noto })
         {
@@ -186,20 +188,20 @@ public class SharedAtlasSessionTests
 
         var cells = Cells(new[] { roboto, noto }, options);
         ShouldKeepPositions(before, Positions(cells));
-        ShouldNotOverlap(cells, shared.PageWidth, shared.PageHeight);
+        ShouldNotOverlap(cells, atlas.PageWidth, atlas.PageHeight);
     }
 
     [Fact]
     public void NewPage_OtherFontOverflows_AddsPageForEveryModelAndKeepsSize()
     {
-        using var shared = BmFont.BeginSharedAtlas(AdditionOverflowPolicy.NewPage);
+        var atlas = new IncrementalAtlas(1024, 1024, AdditionOverflowPolicy.NewPage);
         var options = new[] { Options(32), Options(48) };
-        var roboto = shared.AddFont(Roboto(), options[0]);
-        var noto = shared.AddFont(NotoSans(), options[1]);
+        using var roboto = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var noto = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
 
         roboto.AddGlyphs("ASDF");
-        var width = shared.PageWidth;
-        var height = shared.PageHeight;
+        var width = atlas.PageWidth;
+        var height = atlas.PageHeight;
         roboto.CurrentModel.Common.Pages.ShouldBe(1); // cached before the other font adds pages
         var before = Positions(Cells(new[] { roboto, noto }, options));
 
@@ -209,7 +211,7 @@ public class SharedAtlasSessionTests
         result.PageCount.ShouldBeGreaterThan(1);
         result.PageWidth.ShouldBe(width);
         result.PageHeight.ShouldBe(height);
-        shared.PageCount.ShouldBe(result.PageCount);
+        atlas.PageCount.ShouldBe(result.PageCount);
 
         foreach (var font in new[] { roboto, noto })
         {
@@ -228,23 +230,23 @@ public class SharedAtlasSessionTests
     [Fact]
     public void Throw_OtherFontOverflows_ThrowsAndRollsBackAgainstEveryFontsOccupancy()
     {
-        using var shared = BmFont.BeginSharedAtlas(AdditionOverflowPolicy.Throw);
+        var atlas = new IncrementalAtlas(1024, 1024, AdditionOverflowPolicy.Throw);
         var options = new[] { Options(32), Options(12) };
-        var roboto = shared.AddFont(Roboto(), options[0]);
-        var noto = shared.AddFont(NotoSans(), options[1]);
+        using var roboto = BmFont.BeginIncremental(Roboto(), options[0], atlas);
+        using var noto = BmFont.BeginIncremental(NotoSans(), options[1], atlas);
 
         roboto.AddGlyphs("ASDF");
-        var width = shared.PageWidth;
-        var height = shared.PageHeight;
+        var width = atlas.PageWidth;
+        var height = atlas.PageHeight;
         var before = Positions(Cells(new[] { roboto, noto }, options));
 
         Should.Throw<AtlasPackingException>(() => noto.AddGlyphs(Alphabet + Alphabet.ToLowerInvariant() + "!@#$%^&*()"));
 
         // All-or-nothing, and the page is untouched.
         noto.CurrentModel.Characters.ShouldBeEmpty();
-        shared.PageWidth.ShouldBe(width);
-        shared.PageHeight.ShouldBe(height);
-        shared.PageCount.ShouldBe(1);
+        atlas.PageWidth.ShouldBe(width);
+        atlas.PageHeight.ShouldBe(height);
+        atlas.PageCount.ShouldBe(1);
 
         // The rebuilt free space must still exclude the other font's glyphs.
         var retry = noto.AddGlyphs(".");
@@ -255,43 +257,40 @@ public class SharedAtlasSessionTests
     }
 
     [Fact]
-    public void AddFont_DifferentMaxTextureSizes_AreAccepted()
+    public void Grow_AtlasCapLimitsGrowth_FontsOwnMaxTextureSizeIgnored()
     {
-        using var shared = BmFont.BeginSharedAtlas();
-        shared.AddFont(Roboto(), Options(32));
-        var other = Options(20);
-        other.MaxTextureWidth = 2048;
-
-        shared.AddFont(NotoSans(), other);
-
-        shared.Fonts.Count.ShouldBe(2);
-    }
-
-    [Fact]
-    public void Grow_SessionCapLimitsGrowth_FontsOwnMaxTextureSizeIgnored()
-    {
-        using var shared = BmFont.BeginSharedAtlas(AdditionOverflowPolicy.Grow, maxTextureWidth: 128, maxTextureHeight: 128);
-        var roboto = shared.AddFont(Roboto(), Options(32)); // own cap: the 1024 default
-        var noto = shared.AddFont(NotoSans(), Options(48));
+        var atlas = new IncrementalAtlas(maxWidth: 128, maxHeight: 128);
+        using var roboto = BmFont.BeginIncremental(Roboto(), Options(32), atlas); // own cap: the 1024 default
+        using var noto = BmFont.BeginIncremental(NotoSans(), Options(48), atlas);
 
         roboto.AddGlyphs("ASDF");
-        shared.PageWidth.ShouldBeLessThanOrEqualTo(128);
-        shared.PageHeight.ShouldBeLessThanOrEqualTo(128);
+        atlas.PageWidth.ShouldBeLessThanOrEqualTo(128);
+        atlas.PageHeight.ShouldBeLessThanOrEqualTo(128);
 
-        // 62 glyphs at 48px cannot fit 128x128; growing past the session cap must throw.
+        // 62 glyphs at 48px cannot fit 128x128; growing past the atlas cap must throw.
         Should.Throw<AtlasPackingException>(() => noto.AddGlyphs(Alphabet));
-        shared.PageWidth.ShouldBeLessThanOrEqualTo(128);
-        shared.PageHeight.ShouldBeLessThanOrEqualTo(128);
+        atlas.PageWidth.ShouldBeLessThanOrEqualTo(128);
+        atlas.PageHeight.ShouldBeLessThanOrEqualTo(128);
         noto.CurrentModel.Characters.ShouldBeEmpty();
     }
 
     [Fact]
-    public void AddFont_UnsupportedOption_ThrowsNotSupported()
+    public void BeginIncremental_AtlasWithConflictingOverflowPolicy_ThrowsArgumentException()
     {
-        using var shared = BmFont.BeginSharedAtlas();
+        var atlas = new IncrementalAtlas(1024, 1024, AdditionOverflowPolicy.Grow);
+
+        Should.Throw<ArgumentException>(() =>
+            BmFont.BeginIncremental(Roboto(), Options(32), AdditionOverflowPolicy.Throw, atlas));
+        atlas.PageCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void BeginIncremental_AtlasWithUnsupportedOption_ThrowsNotSupported()
+    {
+        var atlas = new IncrementalAtlas(1024, 1024);
         var options = Options(32);
         options.ChannelPacking = true;
 
-        Should.Throw<NotSupportedException>(() => shared.AddFont(Roboto(), options));
+        Should.Throw<NotSupportedException>(() => BmFont.BeginIncremental(Roboto(), options, atlas));
     }
 }

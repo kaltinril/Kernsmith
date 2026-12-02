@@ -441,7 +441,7 @@ public class FontGeneratorOptions
     public RasterizerBackend Backend { get; set; } = RasterizerBackend.FreeType;
 
     /// <summary>Custom atlas packer. When null, uses the PackingAlgorithm setting.
-    /// Incremental sessions (<see cref="BmFont.BeginIncremental"/>) ignore a custom packer
+    /// Incremental sessions (<see cref="BmFont.BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/>) ignore a custom packer
     /// and always use MaxRects for additions.</summary>
     public IAtlasPacker? Packer { get; set; }
 

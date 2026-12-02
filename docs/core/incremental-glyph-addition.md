@@ -187,29 +187,29 @@ reallocate the texture and copy the old contents to `(0, 0)` — old pixels neve
 
 ## Several fonts in one atlas
 
-`BmFont.BeginSharedAtlas` starts a `BmFontSharedAtlasSession`: one atlas that several fonts
-(different faces, sizes or styles) grow into. `AddFont` returns an ordinary
-`BmFontIncrementalSession` for that font, so adds, results and the blit contract are the same as
-above, and all fonts' glyphs land in the same page coordinates.
+Create an `IncrementalAtlas` and pass it to `BeginIncremental` for each font (different faces,
+sizes or styles). Each call returns an ordinary `BmFontIncrementalSession`, so adds, results and
+the blit contract are the same as above, and all fonts' glyphs land in the same page coordinates.
 
 ```csharp
-using var shared = BmFont.BeginSharedAtlas();
-var body = shared.AddFont(robotoBytes, new FontGeneratorOptions { Size = 16 });
-var title = shared.AddFont(notoBytes, new FontGeneratorOptions { Size = 32, Bold = true });
+var atlas = new IncrementalAtlas(maxWidth: 1024, maxHeight: 1024);
+using var body = BmFont.BeginIncremental(robotoBytes, new FontGeneratorOptions { Size = 16 }, atlas);
+using var title = BmFont.BeginIncremental(notoBytes, new FontGeneratorOptions { Size = 32, Bold = true }, atlas);
 
 var a = body.AddGlyphs("Hello");
 var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
 // body.CurrentModel and title.CurrentModel are two .fnt models over the same pages.
 ```
 
-- The overflow policy (argument to `BeginSharedAtlas`) applies to the whole atlas. When one
-  font's add grows the page, every font's `PageWidth`/`PageHeight` and model `scaleW`/`scaleH`
-  change; that add's result reports `PageGrown`. Under `NewPage`, every font's model gains the page.
-- The session holds the size cap: `BeginSharedAtlas(overflowPolicy, maxTextureWidth,
-  maxTextureHeight)` (default 1024x1024) caps the first page size and `Grow`. Each font's own
-  `MaxTextureWidth`/`MaxTextureHeight` is ignored.
+- The atlas holds the size cap and the overflow policy (`new IncrementalAtlas(maxWidth,
+  maxHeight, overflowPolicy)`, default `Grow`). Each font's own `MaxTextureWidth`/`MaxTextureHeight`
+  is ignored, and passing `BeginIncremental` a non-default policy that differs from the atlas's
+  throws `ArgumentException`.
+- When one font's add grows the page, every font's `PageWidth`/`PageHeight` and model
+  `scaleW`/`scaleH` change; that add's result reports `PageGrown`. Under `NewPage`, every font's
+  model gains the page. The atlas's own `PageWidth`/`PageHeight`/`PageCount` track the same values.
 - The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it,
-  within the session's cap.
+  within the atlas's cap.
 - Each font packs with its own padding and spacing.
 - There is no shared resume: start a new shared session to rebuild after a restart.
 
