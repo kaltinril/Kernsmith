@@ -418,15 +418,6 @@ public class IncrementalSessionTests
     // ---------------------------------------------------------------
 
     [Fact]
-    public void BeginIncremental_WithVariants_ThrowsNotSupported()
-    {
-        var options = Options();
-        options.Variants = new[] { new AtlasVariant("shadow", AtlasVariantKind.ShadowSilhouette) };
-        var ex = Should.Throw<NotSupportedException>(() => BmFont.BeginIncremental(LoadTestFont(), options));
-        ex.Message.ShouldContain("Variants", Case.Sensitive);
-    }
-
-    [Fact]
     public void BeginIncremental_WithChannelPacking_ThrowsNotSupported()
     {
         var options = Options();

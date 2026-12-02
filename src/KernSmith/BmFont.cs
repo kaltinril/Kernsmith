@@ -158,8 +158,12 @@ public static class BmFont
     /// atlas page size exactly as <see cref="Generate(byte[], FontGeneratorOptions?)"/> would for that batch.
     /// </summary>
     /// <remarks>
+    /// With <see cref="FontGeneratorOptions.Variants"/>, each added character's variant glyphs pack
+    /// into the same pages as its main glyph; see <see cref="BmFontIncrementalSession.CurrentVariantModels"/>
+    /// and <see cref="Output.GlyphAdditionResult.VariantAdded"/>.
     /// Not supported in a session (throws <see cref="NotSupportedException"/>):
-    /// <see cref="FontGeneratorOptions.Variants"/>, <see cref="FontGeneratorOptions.ChannelPacking"/>,
+    /// <see cref="FontGeneratorOptions.Variants"/> with a custom <see cref="FontGeneratorOptions.Channels"/>
+    /// layout (as in <see cref="Generate(byte[], FontGeneratorOptions?)"/>), <see cref="FontGeneratorOptions.ChannelPacking"/>,
     /// <see cref="FontGeneratorOptions.TargetRegion"/>, <see cref="FontGeneratorOptions.CustomGlyphs"/>.
     /// A custom <see cref="FontGeneratorOptions.Channels"/> layout is supported: an added glyph has the
     /// same cell, offsets and pixels as in a full <see cref="Generate(byte[], FontGeneratorOptions?)"/>.
@@ -239,7 +243,61 @@ public static class BmFont
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(existing);
         ValidateIncrementalOptions(options);
-        return BmFontIncrementalSession.Resume(fontData, options, existing, overflowPolicy);
+        if (options.Variants is { Count: > 0 })
+            throw new ArgumentException(
+                "FontGeneratorOptions.Variants is set: the variant models hold the variant glyphs' placements. " +
+                "Use the ResumeIncremental overload that takes existingVariants.",
+                nameof(options));
+        return BmFontIncrementalSession.Resume(fontData, options, existing, existingVariants: null, overflowPolicy);
+    }
+
+    /// <summary>
+    /// Resumes a <see cref="BmFontIncrementalSession"/> for a font with
+    /// <see cref="FontGeneratorOptions.Variants"/> (e.g. a drop-shadow silhouette) from its existing
+    /// main and variant models, such as <see cref="BmFontResult.Model"/> and
+    /// <see cref="BmFontResult.VariantModels"/>. Occupancy is recovered from all of them, and each
+    /// added character's variant glyphs are placed on the same pages as its main glyph. See
+    /// <see cref="ResumeIncremental(byte[], FontGeneratorOptions, BmFontModel, AdditionOverflowPolicy)"/>
+    /// for the requirements on <paramref name="options"/>.
+    /// </summary>
+    /// <param name="fontData">Raw TTF/OTF/WOFF/WOFF2 file bytes of the same font the models were generated from.</param>
+    /// <param name="options">The generation options the existing models were generated with.</param>
+    /// <param name="existing">The existing main font model.</param>
+    /// <param name="existingVariants">The existing variant models, keyed by <see cref="AtlasVariant.Name"/>;
+    /// the keys must be exactly the names in <see cref="FontGeneratorOptions.Variants"/>.</param>
+    /// <param name="overflowPolicy">What to do when a new glyph does not fit (default: grow the page).</param>
+    /// <exception cref="ArgumentException">The variant names do not match <paramref name="options"/>, or a
+    /// variant model's page geometry differs from <paramref name="existing"/>'s.</exception>
+    public static BmFontIncrementalSession ResumeIncremental(
+        byte[] fontData,
+        FontGeneratorOptions options,
+        BmFontModel existing,
+        IReadOnlyDictionary<string, BmFontModel> existingVariants,
+        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow)
+    {
+        ArgumentNullException.ThrowIfNull(fontData);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(existing);
+        ArgumentNullException.ThrowIfNull(existingVariants);
+        ValidateIncrementalOptions(options);
+
+        var names = options.Variants?.Select(v => v.Name).ToList() ?? new List<string>();
+        if (names.Count != existingVariants.Count || names.Any(n => !existingVariants.ContainsKey(n)))
+            throw new ArgumentException(
+                $"existingVariants ({string.Join(", ", existingVariants.Keys)}) must hold exactly the variants " +
+                $"in FontGeneratorOptions.Variants ({string.Join(", ", names)}).",
+                nameof(existingVariants));
+        foreach (var (name, model) in existingVariants)
+        {
+            if (model.Common.ScaleW != existing.Common.ScaleW || model.Common.ScaleH != existing.Common.ScaleH
+                || model.Common.Pages != existing.Common.Pages)
+                throw new ArgumentException(
+                    $"Variant \"{name}\" has pages {model.Common.Pages} x {model.Common.ScaleW}x{model.Common.ScaleH}, " +
+                    $"but the main model has {existing.Common.Pages} x {existing.Common.ScaleW}x{existing.Common.ScaleH}.",
+                    nameof(existingVariants));
+        }
+
+        return BmFontIncrementalSession.Resume(fontData, options, existing, existingVariants, overflowPolicy);
     }
 
     /// <summary>v1 unsupported-options guard for incremental sessions (phase 183).</summary>
@@ -249,8 +307,8 @@ public static class BmFont
             throw new ArgumentOutOfRangeException(nameof(options), $"MaxTextureWidth must be positive, was {options.MaxTextureWidth}.");
         if (options.MaxTextureHeight <= 0)
             throw new ArgumentOutOfRangeException(nameof(options), $"MaxTextureHeight must be positive, was {options.MaxTextureHeight}.");
-        if (options.Variants is { Count: > 0 })
-            throw new NotSupportedException("FontGeneratorOptions.Variants is not supported in an incremental session.");
+        if (options.Variants is { Count: > 0 } && ShouldApplyChannelConfig(options))
+            throw new NotSupportedException("FontGeneratorOptions.Variants is not supported together with a custom Channels configuration.");
         if (options.ChannelPacking)
             throw new NotSupportedException("FontGeneratorOptions.ChannelPacking is not supported in an incremental session.");
         if (options.TargetRegion is not null)
@@ -580,14 +638,7 @@ public static class BmFont
 
         foreach (var variant in options.Variants!)
         {
-            IGlyphPostProcessor variantProcessor = variant.Kind switch
-            {
-                AtlasVariantKind.ShadowSilhouette => new ShadowCoveragePostProcessor(
-                    offsetX: 0, offsetY: 0, blurRadius: variant.BlurRadius,
-                    opacity: 1.0f, hardShadow: variant.HardShadow),
-                _ => throw new NotSupportedException($"Unsupported AtlasVariantKind: {variant.Kind}")
-            };
-
+            var variantProcessor = CreateVariantProcessor(variant);
             var variantGlyphs = variantSourceGlyphs.Select(variantProcessor.Process).ToList();
             var variantRects = variantGlyphs.Select(g => new GlyphRect(
                 g.Codepoint,
@@ -700,6 +751,19 @@ public static class BmFont
         return new BmFontResult(model, pages, failedCodepoints, metrics, options, sourceFontFile, sourceFontName,
             variantModelsDict, variantPagesDict);
     }
+
+    /// <summary>
+    /// The processor that turns a variant's source glyph (the bare, pre-effect coverage in
+    /// <see cref="RasterizationResult.RawGlyphsForVariants"/>) into the variant glyph. Shared with
+    /// <see cref="BmFontIncrementalSession"/> so added variant glyphs match full generation.
+    /// </summary>
+    internal static IGlyphPostProcessor CreateVariantProcessor(AtlasVariant variant) => variant.Kind switch
+    {
+        AtlasVariantKind.ShadowSilhouette => new ShadowCoveragePostProcessor(
+            offsetX: 0, offsetY: 0, blurRadius: variant.BlurRadius,
+            opacity: 1.0f, hardShadow: variant.HardShadow),
+        _ => throw new NotSupportedException($"Unsupported AtlasVariantKind: {variant.Kind}")
+    };
 
     /// <summary>Generates a BMFont from raw font bytes at the given size.</summary>
     /// <param name="fontData">Raw TTF/OTF/WOFF/WOFF2 file bytes.</param>

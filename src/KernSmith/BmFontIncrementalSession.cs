@@ -19,7 +19,7 @@ namespace KernSmith;
 /// <para>Created via <see cref="BmFont.BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/> (empty session; the first
 /// <see cref="AddGlyphs(string)"/> sizes the atlas exactly as
 /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/>
-/// would) or <see cref="BmFont.ResumeIncremental"/> (occupancy recovered from an existing
+/// would) or <see cref="BmFont.ResumeIncremental(byte[], FontGeneratorOptions, BmFontModel, AdditionOverflowPolicy)"/> (occupancy recovered from an existing
 /// <see cref="BmFontModel"/>). Begin with an <see cref="IncrementalAtlas"/> to share one atlas
 /// with other fonts; page size and count are then the shared atlas's.</para>
 /// <para>Additions always pack with MaxRects. A <see cref="PackingAlgorithm.Skyline"/>
@@ -44,10 +44,17 @@ public sealed class BmFontIncrementalSession : IDisposable
     private readonly List<FractionalCharMetrics> _fractional = new();
     private readonly int _advanceAdjustX;
 
+    // Variants (e.g. the drop-shadow silhouette), in options.Variants order: each holds one
+    // glyph per main char, on the same pages, built from the same rasterization batch.
+    private readonly IReadOnlyList<AtlasVariant> _variants;
+    private readonly IGlyphPostProcessor[] _variantProcessors;
+    private readonly List<CharEntry>[] _variantChars;
+
     // Resume-only: reused verbatim in CurrentModel so a resumed session keeps referring
     // to the caller's existing page files and info block.
     private readonly InfoBlock? _existingInfo;
     private readonly IReadOnlyList<PageEntry>? _existingPages;
+    private InfoBlock?[]? _existingVariantInfo;
 
     // Kerning index: codepoint -> pairs touching it, built once on the first rasterization
     // (which is when rasterizer-provided pair availability is known).
@@ -58,6 +65,7 @@ public sealed class BmFontIncrementalSession : IDisposable
     private (int LineHeight, int BaseLine)? _lineMetrics;
     private bool _fallbackResolved;
     private BmFontModel? _cachedModel;
+    private IReadOnlyDictionary<string, BmFontModel>? _cachedVariantModels;
     // Page geometry the cached model was built with: in a shared atlas another font can
     // grow the page or add one, which must invalidate this font's model too.
     private (int Width, int Height, int Count) _cachedGeometry;
@@ -77,6 +85,9 @@ public sealed class BmFontIncrementalSession : IDisposable
         _existingPages = existingPages;
         _availableCodepoints = new HashSet<int>(prepared.FontInfo.AvailableCodepoints);
         _advanceAdjustX = (int)Math.Round(options.AdvanceAdjustX, MidpointRounding.AwayFromZero);
+        _variants = options.Variants ?? Array.Empty<AtlasVariant>();
+        _variantProcessors = _variants.Select(BmFont.CreateVariantProcessor).ToArray();
+        _variantChars = _variants.Select(_ => new List<CharEntry>()).ToArray();
     }
 
     /// <summary>Current page width in pixels; 0 before the first <see cref="AddGlyphs(string)"/> of a begin-session.</summary>
@@ -119,7 +130,7 @@ public sealed class BmFontIncrementalSession : IDisposable
 
     internal static BmFontIncrementalSession Resume(
         byte[] fontData, FontGeneratorOptions options, BmFontModel existing,
-        AdditionOverflowPolicy overflowPolicy)
+        IReadOnlyDictionary<string, BmFontModel>? existingVariants, AdditionOverflowPolicy overflowPolicy)
     {
         // A wrong-options resume must fail loudly: padding/spacing shape both the occupied
         // geometry and every future CharEntry, so a mismatch would silently corrupt the atlas.
@@ -165,6 +176,16 @@ public sealed class BmFontIncrementalSession : IDisposable
             {
                 session._present.Add(c.Id);
                 session._chars.Add(c);
+            }
+            if (existingVariants is not null && session._variants.Count > 0)
+            {
+                session._existingVariantInfo = new InfoBlock?[session._variants.Count];
+                for (var i = 0; i < session._variants.Count; i++)
+                {
+                    var variantModel = existingVariants[session._variants[i].Name];
+                    session._existingVariantInfo[i] = variantModel.Info;
+                    session._variantChars[i].AddRange(variantModel.Characters);
+                }
             }
             atlas.State = atlas.Rebuild(
                 existing.Common.ScaleW, existing.Common.ScaleH, existing.Common.Pages);
@@ -341,25 +362,32 @@ public sealed class BmFontIncrementalSession : IDisposable
             }
         }
 
-        var glyphByCodepoint = new Dictionary<int, RasterizedGlyph>(glyphs.Count);
-        var rects = new GlyphRect[glyphs.Count];
-        for (var i = 0; i < glyphs.Count; i++)
+        // Source 0 is the main font; source v + 1 is variant v, built from the batch's bare
+        // pre-effect glyphs (index-aligned with glyphs) exactly as Generate builds it. All
+        // sources pack in one batch, so a variant glyph is never committed without its main glyph.
+        var items = new List<(GlyphRect Rect, int Source, RasterizedGlyph Glyph)>(glyphs.Count * (1 + _variants.Count));
+        foreach (var g in glyphs)
+            items.Add((PackedRect(g), 0, g));
+        for (var v = 0; v < _variants.Count; v++)
         {
-            var g = glyphs[i];
-            glyphByCodepoint[g.Codepoint] = g;
-            rects[i] = new GlyphRect(
-                g.Codepoint,
-                g.Width + padding.Left + padding.Right + spacing.Horizontal,
-                g.Height + padding.Up + padding.Down + spacing.Vertical);
+            foreach (var raw in raster.RawGlyphsForVariants!)
+            {
+                var g = _variantProcessors[v].Process(raw);
+                items.Add((PackedRect(g), v + 1, g));
+            }
         }
 
-        // Height-desc, width-desc, stable — the same order as MaxRectsPacker.
-        var sorted = MaxRectsPacker.SortForPacking(rects);
+        // Height-desc, width-desc, stable — the same order as MaxRectsPacker.SortForPacking.
+        var sorted = items
+            .OrderByDescending(x => x.Rect.Height)
+            .ThenByDescending(x => x.Rect.Width)
+            .ToList();
 
         var createdInitialState = false;
         if (_atlas.State is null)
         {
-            _atlas.State = CreateInitialState(sorted);
+            // Sized over main and variant rects together, as Generate sizes a variant atlas.
+            _atlas.State = CreateInitialState(sorted.Select(x => x.Rect).ToList());
             createdInitialState = true;
         }
         var packState = _atlas.State;
@@ -374,18 +402,26 @@ public sealed class BmFontIncrementalSession : IDisposable
         var preBatchHeight = packState.PageHeight;
         var preBatchPages = packState.PageCount;
         var pageGrown = false;
-        var added = new List<AddedGlyph>(sorted.Count);
+        var added = new List<AddedGlyph>(glyphs.Count);
+        var variantAdded = _variants.Select(_ => new List<AddedGlyph>(glyphs.Count)).ToArray();
         try
         {
-            foreach (var rect in sorted)
+            foreach (var (rect, source, g) in sorted)
             {
                 var placement = packState.TryPlace(rect) ?? PlaceWithOverflow(packState, rect, ref pageGrown);
-                var g = glyphByCodepoint[rect.Id];
 
                 // CharEntry construction shares BmFontModelBuilder's helper, using the
                 // session's held base line so entries stay consistent with the existing atlas.
                 var charEntry = BmFontModelBuilder.BuildCharEntry(
                     g, placement, _options, _lineMetrics.Value.BaseLine, _advanceAdjustX, channel: 15);
+
+                if (source > 0)
+                {
+                    variantAdded[source - 1].Add(new AddedGlyph(
+                        g.Codepoint, g.Width, g.Height, placement.PageIndex, placement.X, placement.Y,
+                        charEntry, g.BitmapData, g.Format, g.Pitch));
+                    continue;
+                }
 
                 added.Add(composed is not null
                     ? new AddedGlyph(
@@ -417,17 +453,35 @@ public sealed class BmFontIncrementalSession : IDisposable
         var newKerning = ComputeKerningDelta(addedSet);
         _kerning.AddRange(newKerning);
 
+        var variantAddedByName = new Dictionary<string, IReadOnlyList<AddedGlyph>>(_variants.Count);
+        for (var v = 0; v < _variants.Count; v++)
+        {
+            foreach (var a in variantAdded[v])
+                _variantChars[v].Add(a.Char);
+            variantAddedByName[_variants[v].Name] = variantAdded[v];
+        }
+
         _cachedModel = null;
+        _cachedVariantModels = null;
 
         return new GlyphAdditionResult(
-            added, newKerning, failed, alreadyPresent, pageGrown, PageWidth, PageHeight, PageCount);
+            added, newKerning, failed, alreadyPresent, pageGrown, PageWidth, PageHeight, PageCount,
+            variantAddedByName);
+
+        GlyphRect PackedRect(RasterizedGlyph g) => new(
+            g.Codepoint,
+            g.Width + padding.Left + padding.Right + spacing.Horizontal,
+            g.Height + padding.Up + padding.Down + spacing.Vertical);
     }
 
     private GlyphAdditionResult EmptyResult(List<int> failed, List<int> alreadyPresent)
     {
+        var variantAdded = new Dictionary<string, IReadOnlyList<AddedGlyph>>(_variants.Count);
+        foreach (var variant in _variants)
+            variantAdded[variant.Name] = Array.Empty<AddedGlyph>();
         return new GlyphAdditionResult(
             Array.Empty<AddedGlyph>(), Array.Empty<KerningEntry>(),
-            failed, alreadyPresent, pageGrown: false, PageWidth, PageHeight, PageCount);
+            failed, alreadyPresent, pageGrown: false, PageWidth, PageHeight, PageCount, variantAdded);
     }
 
     /// <summary>
@@ -438,12 +492,15 @@ public sealed class BmFontIncrementalSession : IDisposable
     internal void CollectOccupancy(List<OccupiedRect> occupied)
     {
         var spacing = _options.Spacing;
-        foreach (var c in _chars)
+        foreach (var chars in _variantChars.Prepend(_chars))
         {
-            occupied.Add(new OccupiedRect(
-                c.Page, c.X, c.Y,
-                c.Width + spacing.Horizontal,
-                c.Height + spacing.Vertical));
+            foreach (var c in chars)
+            {
+                occupied.Add(new OccupiedRect(
+                    c.Page, c.X, c.Y,
+                    c.Width + spacing.Horizontal,
+                    c.Height + spacing.Vertical));
+            }
         }
     }
 
@@ -457,14 +514,51 @@ public sealed class BmFontIncrementalSession : IDisposable
         get
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            var geometry = (PageWidth, PageHeight, PageCount);
-            if (_cachedModel is null || _cachedGeometry != geometry)
-            {
-                _cachedModel = BuildModel();
-                _cachedGeometry = geometry;
-            }
-            return _cachedModel;
+            EnsureModels();
+            return _cachedModel!;
         }
+    }
+
+    private void EnsureModels()
+    {
+        var geometry = (PageWidth, PageHeight, PageCount);
+        if (_cachedModel is null || _cachedVariantModels is null || _cachedGeometry != geometry)
+        {
+            (_cachedModel, _cachedVariantModels) = BuildModels();
+            _cachedGeometry = geometry;
+        }
+    }
+
+    /// <summary>
+    /// The model of each <see cref="FontGeneratorOptions.Variants"/> item for everything added so
+    /// far, keyed by <see cref="AtlasVariant.Name"/>, as <see cref="BmFontResult.VariantModels"/>
+    /// holds them for a full generation. Variant glyphs share the main font's pages. Empty when
+    /// the font has no variants. Materialized and cached like <see cref="CurrentModel"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, BmFontModel> CurrentVariantModels
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            EnsureModels();
+            return _cachedVariantModels!;
+        }
+    }
+
+    /// <summary>
+    /// Returns the BMFont descriptor in text format for a variant, as
+    /// <see cref="BmFontResult.GetVariantFntText(string)"/> does for a full generation.
+    /// </summary>
+    /// <param name="variantName">The variant's name, as keyed in <see cref="CurrentVariantModels"/>.</param>
+    /// <returns>The <c>.fnt</c> text for the requested variant.</returns>
+    /// <exception cref="KeyNotFoundException">Thrown when no variant with the given name exists.</exception>
+    public string GetVariantFntText(string variantName)
+    {
+        if (!CurrentVariantModels.TryGetValue(variantName, out var variantModel))
+            throw new KeyNotFoundException(
+                $"No variant named \"{variantName}\" was found. Available variants: {string.Join(", ", CurrentVariantModels.Keys)}");
+
+        return new TextFormatter().FormatText(variantModel);
     }
 
     /// <inheritdoc />
@@ -666,6 +760,35 @@ public sealed class BmFontIncrementalSession : IDisposable
     // ---------------------------------------------------------------
     // Model materialization
     // ---------------------------------------------------------------
+
+    /// <summary>
+    /// The main model and, as Generate links them, one model per variant: the same page
+    /// geometry, page files and kerning, the variant's own chars, and no fractional metrics.
+    /// </summary>
+    private (BmFontModel Main, IReadOnlyDictionary<string, BmFontModel> Variants) BuildModels()
+    {
+        var main = BuildModel();
+        var variants = new Dictionary<string, BmFontModel>(_variants.Count);
+        if (_variants.Count == 0)
+            return (main, variants);
+
+        main = BmFontModelBuilder.WithVariantLinks(main, variantOf: null, variants: _variants.Select(v => v.Name).ToList());
+        for (var v = 0; v < _variants.Count; v++)
+        {
+            var model = new BmFontModel
+            {
+                Info = _existingVariantInfo?[v] ?? main.Info,
+                Common = main.Common,
+                Pages = main.Pages,
+                Characters = _variantChars[v].ToArray(),
+                KerningPairs = main.KerningPairs,
+                Extended = BmFontModelBuilder.BuildExtendedMetadata(_options),
+            };
+            variants[_variants[v].Name] = BmFontModelBuilder.WithVariantLinks(
+                model, variantOf: _prepared.FontInfo.FamilyName, variants: null);
+        }
+        return (main, variants);
+    }
 
     private BmFontModel BuildModel()
     {

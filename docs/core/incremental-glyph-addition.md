@@ -213,6 +213,35 @@ var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
 - Each font packs with its own padding and spacing.
 - There is no shared resume: start a new shared session to rebuild after a restart.
 
+## Atlas variants (drop shadow)
+
+With `FontGeneratorOptions.Variants` (for example the `ShadowSilhouette` drop shadow), a variant is
+part of the font: every character you add also adds its variant glyphs, on the same pages as the
+main glyphs. Each variant has its own model, as with `Generate`.
+
+```csharp
+var options = new FontGeneratorOptions
+{
+    Size = 32,
+    Variants = new[] { new AtlasVariant("shadow", AtlasVariantKind.ShadowSilhouette, BlurRadius: 2) },
+};
+using var session = BmFont.BeginIncremental(fontBytes, options);
+
+var result = session.AddGlyphs("Hello");
+foreach (var g in result.Added) Blit(g);                    // main glyphs
+foreach (var g in result.VariantAdded["shadow"]) Blit(g);   // shadow glyphs, same pages
+string shadowFnt = session.GetVariantFntText("shadow");     // or session.CurrentVariantModels["shadow"]
+```
+
+- `VariantAdded[name]` holds one glyph per entry of `Added`, with the same blit contract. Its
+  `Char` entries belong to the variant's model, not the main one.
+- The variant glyphs pack in the same batch as the main glyphs, and the first batch sizes the page
+  over both, as `Generate` sizes a variant atlas.
+- To resume, pass the variant models too: `BmFont.ResumeIncremental(fontBytes, options, result.Model,
+  result.VariantModels)`. Their placements count as occupied space. The overload without them
+  throws `ArgumentException` when `Variants` is set, and the keys must match `Variants`' names.
+- Variants with a custom `Channels` layout throw `NotSupportedException`, as in `Generate`.
+
 ## Packing into a region of your own texture
 
 To render fonts into a rectangle of a texture you already own (a sprite sheet, a render target),
@@ -242,7 +271,7 @@ foreach (var g in body.AddGlyphs("Hello").Added)
 
 - **One session = one set of settings.** Every add uses the options the session was started
   with; to mix sizes or styles in one atlas, use [a shared atlas](#several-fonts-in-one-atlas).
-- Not supported in a session (throws at `BeginIncremental`/`ResumeIncremental`): `Variants`,
+- Not supported in a session (throws at `BeginIncremental`/`ResumeIncremental`):
   `ChannelPacking`, `TargetRegion` and `CustomGlyphs`.
 - **A custom `Channels` layout is supported.** Added glyphs get their routed outline and shadow layers,
   and match the same glyph from a full `Generate` (cell, offsets and pixels).
