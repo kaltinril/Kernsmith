@@ -61,6 +61,7 @@ the session API, the blit contract, and overflow policies.
 |--------|-------------|
 | `BeginIncremental(byte[] fontData, FontGeneratorOptions? options = null, AdditionOverflowPolicy overflowPolicy = Grow)` | Start an empty session; the first `AddGlyphs` sizes the atlas exactly as `Generate` would. |
 | `ResumeIncremental(byte[] fontData, FontGeneratorOptions options, BmFontModel existing, AdditionOverflowPolicy overflowPolicy = Grow)` | Resume from an existing model (e.g. a loaded `.fnt`); occupancy, characters, and kerning are recovered from it. Options must match the ones the model was generated with. |
+| `BeginSharedAtlas(AdditionOverflowPolicy overflowPolicy = Grow)` | Start a `BmFontSharedAtlasSession`: several fonts in one atlas. `AddFont(byte[] fontData, FontGeneratorOptions? options = null)` returns each font's `BmFontIncrementalSession`. |
 
 ## Generating from a config file
 

@@ -20,7 +20,8 @@ namespace KernSmith;
 /// <see cref="AddGlyphs(string)"/> sizes the atlas exactly as
 /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/>
 /// would) or <see cref="BmFont.ResumeIncremental"/> (occupancy recovered from an existing
-/// <see cref="BmFontModel"/>).</para>
+/// <see cref="BmFontModel"/>), or returned by <see cref="BmFontSharedAtlasSession.AddFont"/>
+/// (one font in an atlas shared with other fonts; page size and count are the shared atlas's).</para>
 /// <para>Additions always pack with MaxRects. A <see cref="PackingAlgorithm.Skyline"/>
 /// configuration — or a custom <see cref="FontGeneratorOptions.Packer"/> — falls back to
 /// MaxRects for additions: arbitrary packer state cannot be reconstructed from occupied
@@ -35,7 +36,7 @@ public sealed class BmFontIncrementalSession : IDisposable
 
     private readonly PreparedRasterization _prepared;
     private readonly FontGeneratorOptions _options;
-    private readonly AdditionOverflowPolicy _overflowPolicy;
+    private readonly IncrementalAtlas _atlas;
     private readonly HashSet<int> _availableCodepoints;
     private readonly HashSet<int> _present = new();
     private readonly List<CharEntry> _chars = new();
@@ -53,23 +54,25 @@ public sealed class BmFontIncrementalSession : IDisposable
     private Dictionary<int, List<IndexedKerningPair>>? _kerningIndex;
     private bool _kerningPreScaled;
 
-    private MaxRectsState? _packState;
     private EqualizedSpan? _equalizeTarget;
     private (int LineHeight, int BaseLine)? _lineMetrics;
     private bool _fallbackResolved;
     private BmFontModel? _cachedModel;
+    // Page geometry the cached model was built with: in a shared atlas another font can
+    // grow the page or add one, which must invalidate this font's model too.
+    private (int Width, int Height, int Count) _cachedGeometry;
     private bool _disposed;
 
     private BmFontIncrementalSession(
         PreparedRasterization prepared,
         FontGeneratorOptions options,
-        AdditionOverflowPolicy overflowPolicy,
+        IncrementalAtlas atlas,
         InfoBlock? existingInfo,
         IReadOnlyList<PageEntry>? existingPages)
     {
         _prepared = prepared;
         _options = options;
-        _overflowPolicy = overflowPolicy;
+        _atlas = atlas;
         _existingInfo = existingInfo;
         _existingPages = existingPages;
         _availableCodepoints = new HashSet<int>(prepared.FontInfo.AvailableCodepoints);
@@ -77,16 +80,27 @@ public sealed class BmFontIncrementalSession : IDisposable
     }
 
     /// <summary>Current page width in pixels; 0 before the first <see cref="AddGlyphs(string)"/> of a begin-session.</summary>
-    public int PageWidth => _packState?.PageWidth ?? 0;
+    public int PageWidth => _atlas.State?.PageWidth ?? 0;
 
     /// <summary>Current page height in pixels; 0 before the first <see cref="AddGlyphs(string)"/> of a begin-session.</summary>
-    public int PageHeight => _packState?.PageHeight ?? 0;
+    public int PageHeight => _atlas.State?.PageHeight ?? 0;
 
     /// <summary>Current page count; 0 before the first <see cref="AddGlyphs(string)"/> of a begin-session.</summary>
-    public int PageCount => _packState?.PageCount ?? 0;
+    public int PageCount => _atlas.State?.PageCount ?? 0;
+
+    /// <summary>The options this font was added with.</summary>
+    internal FontGeneratorOptions Options => _options;
 
     internal static BmFontIncrementalSession Begin(
         byte[] fontData, FontGeneratorOptions options, AdditionOverflowPolicy overflowPolicy)
+        => Begin(fontData, options, new IncrementalAtlas(overflowPolicy));
+
+    /// <summary>
+    /// Starts an empty session packing into <paramref name="atlas"/>, which may already hold
+    /// other fonts' glyphs. The session joins the atlas's members.
+    /// </summary>
+    internal static BmFontIncrementalSession Begin(
+        byte[] fontData, FontGeneratorOptions options, IncrementalAtlas atlas)
     {
         // Unfiltered parse (F7): a charset-subsetted parse would silently drop
         // later-added characters and their kerning pairs.
@@ -94,8 +108,10 @@ public sealed class BmFontIncrementalSession : IDisposable
             fontData, options, systemFontName: null, subsetToCharacterSet: false);
         try
         {
-            return new BmFontIncrementalSession(prepared, options, overflowPolicy,
+            var session = new BmFontIncrementalSession(prepared, options, atlas,
                 existingInfo: null, existingPages: null);
+            atlas.AddMember(session);
+            return session;
         }
         catch
         {
@@ -141,20 +157,20 @@ public sealed class BmFontIncrementalSession : IDisposable
             fontData, options, systemFontName: null, subsetToCharacterSet: false);
         try
         {
-            var session = new BmFontIncrementalSession(prepared, options, overflowPolicy,
+            var atlas = new IncrementalAtlas(overflowPolicy);
+            var session = new BmFontIncrementalSession(prepared, options, atlas,
                 existingInfo: existing.Info, existingPages: existing.Pages);
+            atlas.AddMember(session);
 
             var padding = options.Padding;
-
-            session._packState = BuildPackState(
-                existing.Characters, options.Spacing,
-                existing.Common.ScaleW, existing.Common.ScaleH, existing.Common.Pages);
 
             foreach (var c in existing.Characters)
             {
                 session._present.Add(c.Id);
                 session._chars.Add(c);
             }
+            atlas.State = atlas.Rebuild(
+                existing.Common.ScaleW, existing.Common.ScaleH, existing.Common.Pages);
             session._kerning.AddRange(existing.KerningPairs);
             if (existing.Extended?.FractionalMetrics is { } existingFractional)
                 session._fractional.AddRange(existingFractional);
@@ -344,27 +360,29 @@ public sealed class BmFontIncrementalSession : IDisposable
         var sorted = MaxRectsPacker.SortForPacking(rects);
 
         var createdInitialState = false;
-        if (_packState is null)
+        if (_atlas.State is null)
         {
-            _packState = CreateInitialState(sorted);
+            _atlas.State = CreateInitialState(sorted);
             createdInitialState = true;
         }
+        var packState = _atlas.State;
 
         // Transactional batch: nothing is committed to session state until every
         // placement succeeds, so a mid-batch overflow (Throw policy, or Grow at the
         // maximum size) leaves the session exactly at its pre-batch state. The pack
         // state — already mutated by the batch's successful placements — is rebuilt
-        // from the committed occupancy, the same reconstruction Resume performs.
-        var preBatchWidth = _packState.PageWidth;
-        var preBatchHeight = _packState.PageHeight;
-        var preBatchPages = _packState.PageCount;
+        // from the committed occupancy of every font in the atlas, the same reconstruction
+        // Resume performs.
+        var preBatchWidth = packState.PageWidth;
+        var preBatchHeight = packState.PageHeight;
+        var preBatchPages = packState.PageCount;
         var pageGrown = false;
         var added = new List<AddedGlyph>(sorted.Count);
         try
         {
             foreach (var rect in sorted)
             {
-                var placement = _packState.TryPlace(rect) ?? PlaceWithOverflow(rect, ref pageGrown);
+                var placement = packState.TryPlace(rect) ?? PlaceWithOverflow(packState, rect, ref pageGrown);
                 var g = glyphByCodepoint[rect.Id];
 
                 // CharEntry construction shares BmFontModelBuilder's helper, using the
@@ -383,9 +401,9 @@ public sealed class BmFontIncrementalSession : IDisposable
         }
         catch
         {
-            _packState = createdInitialState
+            _atlas.State = createdInitialState
                 ? null
-                : BuildPackState(_chars, spacing, preBatchWidth, preBatchHeight, preBatchPages);
+                : _atlas.Rebuild(preBatchWidth, preBatchHeight, preBatchPages);
             throw;
         }
 
@@ -416,27 +434,20 @@ public sealed class BmFontIncrementalSession : IDisposable
     }
 
     /// <summary>
-    /// Reconstructs the MaxRects free-list state from character occupancy — occupied
-    /// rect = char + spacing per F2 (padding is already inside Char.Width/Height),
-    /// subtracted in canonical order via <see cref="MaxRectsState.SubtractAll"/> so the
-    /// state is deterministic and matches PackInto. Used by Resume and by the mid-batch
-    /// rollback in <see cref="AddGlyphsCore"/>.
+    /// Appends this font's committed occupancy: occupied rect = char + this font's spacing
+    /// (padding is already inside Char.Width/Height). Read by
+    /// <see cref="IncrementalAtlas.Rebuild"/> for Resume and the mid-batch rollback.
     /// </summary>
-    private static MaxRectsState BuildPackState(
-        IReadOnlyList<CharEntry> chars, Spacing spacing, int pageWidth, int pageHeight, int pageCount)
+    internal void CollectOccupancy(List<OccupiedRect> occupied)
     {
-        var occupied = new List<OccupiedRect>(chars.Count);
-        foreach (var c in chars)
+        var spacing = _options.Spacing;
+        foreach (var c in _chars)
         {
             occupied.Add(new OccupiedRect(
                 c.Page, c.X, c.Y,
                 c.Width + spacing.Horizontal,
                 c.Height + spacing.Vertical));
         }
-
-        var state = new MaxRectsState(pageWidth, pageHeight, Math.Max(pageCount, 1));
-        state.SubtractAll(occupied);
-        return state;
     }
 
     /// <summary>
@@ -449,7 +460,13 @@ public sealed class BmFontIncrementalSession : IDisposable
         get
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _cachedModel ??= BuildModel();
+            var geometry = (PageWidth, PageHeight, PageCount);
+            if (_cachedModel is null || _cachedGeometry != geometry)
+            {
+                _cachedModel = BuildModel();
+                _cachedGeometry = geometry;
+            }
+            return _cachedModel;
         }
     }
 
@@ -492,10 +509,9 @@ public sealed class BmFontIncrementalSession : IDisposable
         return true;
     }
 
-    private GlyphPlacement PlaceWithOverflow(GlyphRect rect, ref bool pageGrown)
+    private GlyphPlacement PlaceWithOverflow(MaxRectsState state, GlyphRect rect, ref bool pageGrown)
     {
-        var state = _packState!;
-        switch (_overflowPolicy)
+        switch (_atlas.OverflowPolicy)
         {
             case AdditionOverflowPolicy.Throw:
                 throw new AtlasPackingException(

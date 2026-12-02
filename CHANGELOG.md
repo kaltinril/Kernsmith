@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `BmFont.BeginSharedAtlas` starts a `BmFontSharedAtlasSession`, where several fonts (different faces, sizes or styles) share one atlas and each adds glyphs at runtime. `AddFont` returns a `BmFontIncrementalSession` per font; placed glyphs of any font never move, and all three `AdditionOverflowPolicy` values apply to the whole atlas.
+
 ## [0.29.0] - 2026-11-23
 
 Code that catches `InvalidOperationException` for an oversized glyph must change (see Changed). FreeType color, LCD and no-anti-aliasing output changes, so regenerate those fonts and check them.

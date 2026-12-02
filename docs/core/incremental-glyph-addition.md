@@ -185,10 +185,36 @@ After a `Grow`, the result reports `PageGrown = true` with the new `PageWidth`/`
 reallocate the texture and copy the old contents to `(0, 0)` — old pixels never move. After a
 `NewPage`, `PageCount` increases and new glyphs may carry a higher `PageIndex`.
 
+## Several fonts in one atlas
+
+`BmFont.BeginSharedAtlas` starts a `BmFontSharedAtlasSession`: one atlas that several fonts
+(different faces, sizes or styles) grow into. `AddFont` returns an ordinary
+`BmFontIncrementalSession` for that font, so adds, results and the blit contract are the same as
+above, and all fonts' glyphs land in the same page coordinates.
+
+```csharp
+using var shared = BmFont.BeginSharedAtlas();
+var body = shared.AddFont(robotoBytes, new FontGeneratorOptions { Size = 16 });
+var title = shared.AddFont(notoBytes, new FontGeneratorOptions { Size = 32, Bold = true });
+
+var a = body.AddGlyphs("Hello");
+var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
+// body.CurrentModel and title.CurrentModel are two .fnt models over the same pages.
+```
+
+- The overflow policy (argument to `BeginSharedAtlas`) applies to the whole atlas. When one
+  font's add grows the page, every font's `PageWidth`/`PageHeight` and model `scaleW`/`scaleH`
+  change; that add's result reports `PageGrown`. Under `NewPage`, every font's model gains the page.
+- The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it.
+- Each font packs with its own padding and spacing.
+- Every font must use the same `MaxTextureWidth`/`MaxTextureHeight`; `AddFont` throws
+  `ArgumentException` otherwise.
+- There is no shared resume: start a new shared session to rebuild after a restart.
+
 ## v1 limitations
 
 - **One session = one set of settings.** Every add uses the options the session was started
-  with; mixing sizes or styles in one atlas means one session (and one atlas) per style.
+  with; to mix sizes or styles in one atlas, use [a shared atlas](#several-fonts-in-one-atlas).
 - Not supported in a session (throws at `BeginIncremental`/`ResumeIncremental`): `Variants`,
   `ChannelPacking`, `TargetRegion` and `CustomGlyphs`.
 - **A custom `Channels` layout is supported.** Added glyphs get their routed outline and shadow layers,

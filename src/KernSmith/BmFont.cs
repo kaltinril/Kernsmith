@@ -212,8 +212,18 @@ public static class BmFont
         return BmFontIncrementalSession.Resume(fontData, options, existing, overflowPolicy);
     }
 
+    /// <summary>
+    /// Starts an empty <see cref="BmFontSharedAtlasSession"/>: several fonts sharing one atlas,
+    /// each growing at runtime with stable packing. Add fonts with
+    /// <see cref="BmFontSharedAtlasSession.AddFont"/>.
+    /// </summary>
+    /// <param name="overflowPolicy">What to do when a new glyph of any font does not fit (default: grow the page).</param>
+    public static BmFontSharedAtlasSession BeginSharedAtlas(
+        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow)
+        => new(overflowPolicy);
+
     /// <summary>v1 unsupported-options guard for incremental sessions (phase 183).</summary>
-    private static void ValidateIncrementalOptions(FontGeneratorOptions options)
+    internal static void ValidateIncrementalOptions(FontGeneratorOptions options)
     {
         if (options.MaxTextureWidth <= 0)
             throw new ArgumentOutOfRangeException(nameof(options), $"MaxTextureWidth must be positive, was {options.MaxTextureWidth}.");
