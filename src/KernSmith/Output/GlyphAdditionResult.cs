@@ -43,6 +43,14 @@ public sealed class GlyphAdditionResult
     /// <summary>Current page count after this call.</summary>
     public int PageCount { get; }
 
+    /// <summary>
+    /// The variant glyphs added by this call, keyed by <see cref="AtlasVariant.Name"/>: one entry
+    /// per <see cref="FontGeneratorOptions.Variants"/> item, holding one glyph per entry of
+    /// <see cref="Added"/>, on the same pages. Each glyph's <see cref="AddedGlyph.Char"/> belongs
+    /// to that variant's model. Empty when the font has no variants.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<AddedGlyph>> VariantAdded { get; }
+
     internal GlyphAdditionResult(
         IReadOnlyList<AddedGlyph> added,
         IReadOnlyList<KerningEntry> newKerning,
@@ -51,7 +59,8 @@ public sealed class GlyphAdditionResult
         bool pageGrown,
         int pageWidth,
         int pageHeight,
-        int pageCount)
+        int pageCount,
+        IReadOnlyDictionary<string, IReadOnlyList<AddedGlyph>>? variantAdded = null)
     {
         Added = added;
         NewKerning = newKerning;
@@ -61,5 +70,6 @@ public sealed class GlyphAdditionResult
         PageWidth = pageWidth;
         PageHeight = pageHeight;
         PageCount = pageCount;
+        VariantAdded = variantAdded ?? new Dictionary<string, IReadOnlyList<AddedGlyph>>();
     }
 }

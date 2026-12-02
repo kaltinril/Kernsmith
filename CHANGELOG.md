@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `IncrementalAtlas` lets several fonts (different faces, sizes or styles) share one atlas and each add glyphs at runtime: pass the same atlas to `BmFont.BeginIncremental` for each font. Placed glyphs of any font never move. The atlas holds the size cap and the `AdditionOverflowPolicy` (all three apply to the whole atlas); each font's own `MaxTextureWidth`/`MaxTextureHeight` is ignored.
 - `IncrementalAtlas.ForRegion` packs incremental fonts into a rectangle of a texture the caller owns. Positions are in full-texture space and `scaleW`/`scaleH` report the full texture. Overflow defaults to `Throw`; `NewPage` spills onto full-size KernSmith-owned pages, and `Grow` is rejected.
+- Incremental sessions support `FontGeneratorOptions.Variants` (e.g. the `ShadowSilhouette` drop shadow): each added character also adds its variant glyphs to the same pages. New `GlyphAdditionResult.VariantAdded`, `BmFontIncrementalSession.CurrentVariantModels` and `GetVariantFntText(string)`, and a `BmFont.ResumeIncremental` overload taking the existing variant models; the existing overload throws `ArgumentException` when `Variants` is set.
 
 ## [0.29.0] - 2026-11-23
 
