@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `AdditionOverflowPolicy.GrowThenNewPage` for incremental sessions and `IncrementalAtlas`: the page grows like `Grow` up to the size cap, then overflow goes to new pages at the cap size instead of throwing. Placed glyphs never move. `GlyphAdditionResult` reports both (`PageGrown`, `PageCount`). `IncrementalAtlas.ForRegion` rejects it, as it rejects `Grow`.
+
 ## [0.30.0] - 2026-12-02
 
 ### Added

@@ -30,5 +30,15 @@ public enum AdditionOverflowPolicy
     /// Throw <see cref="AtlasPackingException"/> immediately on the first glyph that does
     /// not fit. For consumers with a fixed-size texture that cannot be reallocated.
     /// </summary>
-    Throw = 2
+    Throw = 2,
+
+    /// <summary>
+    /// Grow like <see cref="Grow"/> until both page dimensions reach
+    /// <see cref="FontGeneratorOptions.MaxTextureWidth"/>/<see cref="FontGeneratorOptions.MaxTextureHeight"/>
+    /// (or the <see cref="IncrementalAtlas"/> cap), then append a fresh max-size page like
+    /// <see cref="NewPage"/>. Existing placements never move. A start-small atlas that ends
+    /// as several full-size pages. A single glyph larger than an entire max-size page throws
+    /// <see cref="AtlasPackingException"/>. Not valid for <see cref="IncrementalAtlas.ForRegion"/>.
+    /// </summary>
+    GrowThenNewPage = 3
 }

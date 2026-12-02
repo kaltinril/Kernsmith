@@ -112,6 +112,41 @@ public class IncrementalVariantTests
     }
 
     [Fact]
+    public void BeginIncremental_VariantPixelsMatchFullGenerate()
+    {
+        var fontData = LoadTestFont();
+        using var session = BmFont.BeginIncremental(fontData, Options());
+        var added = session.AddGlyphs("AB").VariantAdded[Shadow]
+            .Concat(session.AddGlyphs("gjQ").VariantAdded[Shadow])
+            .ToList();
+
+        var generated = BmFont.Generate(fontData, Options("ABgjQ"));
+        var expectedById = generated.VariantModels[Shadow].Characters.ToDictionary(c => c.Id);
+        var pages = generated.VariantPages[Shadow];
+
+        added.Count.ShouldBe(5);
+        foreach (var g in added)
+        {
+            // Padding is zero, so the cell is the glyph bitmap.
+            var e = expectedById[g.Codepoint];
+            var page = pages[e.Page];
+            g.RawFormat.ShouldBe(page.Format, $"U+{g.Codepoint:X4}");
+            (g.Width, g.Height).ShouldBe((e.Width, e.Height), $"U+{g.Codepoint:X4}");
+            g.RawPixels.ShouldContain(b => b != 0, $"U+{g.Codepoint:X4} has no coverage");
+
+            var bytesPerPixel = page.Format == PixelFormat.Rgba32 ? 4 : 1;
+            var rowBytes = g.Width * bytesPerPixel;
+            for (var row = 0; row < g.Height; row++)
+            {
+                var actualRow = g.RawPixels.AsSpan(row * g.Pitch, rowBytes).ToArray();
+                var expectedRow = page.PixelData.AsSpan(
+                    ((e.Y + row) * page.Width + e.X) * bytesPerPixel, rowBytes).ToArray();
+                actualRow.ShouldBe(expectedRow, $"U+{g.Codepoint:X4} row {row}");
+            }
+        }
+    }
+
+    [Fact]
     public void BeginIncremental_AlreadyPresentChar_IsANoOpForMainAndVariant()
     {
         using var session = BmFont.BeginIncremental(LoadTestFont(), Options());
