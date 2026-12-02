@@ -27,7 +27,12 @@ internal sealed class MaxRectsState
     /// <summary>The free-rectangle list of one page, in list order (test hook).</summary>
     internal IReadOnlyList<Rect> GetFreeRects(int pageIndex) => _pages[pageIndex];
 
-    public MaxRectsState(int pageWidth, int pageHeight, int initialPageCount)
+    /// <param name="pageWidth">Page width in pixels.</param>
+    /// <param name="pageHeight">Page height in pixels.</param>
+    /// <param name="initialPageCount">Pages to start with.</param>
+    /// <param name="firstPageFree">When set, page 0's only free space (a caller-owned texture
+    /// region); later pages are fully free.</param>
+    public MaxRectsState(int pageWidth, int pageHeight, int initialPageCount, Rect? firstPageFree = null)
     {
         if (pageWidth <= 0) throw new ArgumentOutOfRangeException(nameof(pageWidth));
         if (pageHeight <= 0) throw new ArgumentOutOfRangeException(nameof(pageHeight));
@@ -38,6 +43,8 @@ internal sealed class MaxRectsState
         _pages = new List<List<Rect>>(initialPageCount);
         for (var i = 0; i < initialPageCount; i++)
             _pages.Add(new List<Rect> { new Rect(0, 0, pageWidth, pageHeight) });
+        if (firstPageFree is { } free)
+            _pages[0][0] = free;
     }
 
     /// <summary>

@@ -61,7 +61,7 @@ the session API, the blit contract, and overflow policies.
 |--------|-------------|
 | `BeginIncremental(byte[] fontData, FontGeneratorOptions? options = null, AdditionOverflowPolicy overflowPolicy = Grow)` | Start an empty session; the first `AddGlyphs` sizes the atlas exactly as `Generate` would. |
 | `ResumeIncremental(byte[] fontData, FontGeneratorOptions options, BmFontModel existing, AdditionOverflowPolicy overflowPolicy = Grow)` | Resume from an existing model (e.g. a loaded `.fnt`); occupancy, characters, and kerning are recovered from it. Options must match the ones the model was generated with. |
-| `BeginIncremental(byte[] fontData, FontGeneratorOptions? options, IncrementalAtlas atlas)` | Start a session packing into an `IncrementalAtlas` shared with other fonts. The atlas (`new IncrementalAtlas(int maxWidth, int maxHeight, AdditionOverflowPolicy overflowPolicy = Grow)`) holds the size cap and policy; the font's own `MaxTextureWidth`/`MaxTextureHeight` are ignored. The four-argument `BeginIncremental` also takes an optional `atlas`. |
+| `BeginIncremental(byte[] fontData, FontGeneratorOptions? options, IncrementalAtlas atlas)` | Start a session packing into an `IncrementalAtlas` shared with other fonts. The atlas (`new IncrementalAtlas(int maxWidth, int maxHeight, AdditionOverflowPolicy overflowPolicy = Grow)`) holds the size cap and policy; the font's own `MaxTextureWidth`/`MaxTextureHeight` are ignored. `IncrementalAtlas.ForRegion(textureWidth, textureHeight, x, y, width, height, overflowPolicy = Throw)` packs into a rectangle of a caller-owned texture instead (full-texture positions and `scaleW`/`scaleH`; `Grow` rejected). The four-argument `BeginIncremental` also takes an optional `atlas`. |
 
 ## Generating from a config file
 
