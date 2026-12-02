@@ -487,6 +487,10 @@ public sealed class BmFontIncrementalSession : IDisposable
     /// </summary>
     private MaxRectsState CreateInitialState(IReadOnlyList<GlyphRect> sortedRects)
     {
+        // A region atlas's page is the caller's whole texture; only the region is free.
+        if (_atlas.Region is not null)
+            return _atlas.CreateState(_atlas.MaxWidth, _atlas.MaxHeight, 1);
+
         // The atlas cap replaces the font's own MaxTexture*: they are equal for a single-font
         // session, and a shared atlas ignores each font's. The clamp bounds AutofitTexture's
         // bump, which reads the font's options.
@@ -521,6 +525,9 @@ public sealed class BmFontIncrementalSession : IDisposable
             case AdditionOverflowPolicy.Throw:
                 throw new AtlasPackingException(
                     $"Glyph U+{rect.Id:X4} ({rect.Width}x{rect.Height}) does not fit in the atlas " +
+                    (_atlas.Region is { } region
+                        ? $"region ({region.X},{region.Y} {region.Width}x{region.Height}) "
+                        : "") +
                     $"({state.PageWidth}x{state.PageHeight}, {state.PageCount} page(s)) and the " +
                     $"overflow policy is {nameof(AdditionOverflowPolicy.Throw)}.");
 

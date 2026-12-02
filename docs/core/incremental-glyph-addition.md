@@ -213,6 +213,31 @@ var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
 - Each font packs with its own padding and spacing.
 - There is no shared resume: start a new shared session to rebuild after a restart.
 
+## Packing into a region of your own texture
+
+To render fonts into a rectangle of a texture you already own (a sprite sheet, a render target),
+create the atlas with `IncrementalAtlas.ForRegion`. KernSmith never touches the texture: it
+returns pixels and coordinates, and you blit them in.
+
+```csharp
+// A 2048x2048 sprite sheet whose 512x256 rectangle at (1024, 0) is reserved for text.
+var atlas = IncrementalAtlas.ForRegion(textureWidth: 2048, textureHeight: 2048,
+    x: 1024, y: 0, width: 512, height: 256);
+using var body = BmFont.BeginIncremental(robotoBytes, new FontGeneratorOptions { Size = 16 }, atlas);
+
+foreach (var g in body.AddGlyphs("Hello").Added)
+    BlitToSpriteSheet(g.Pixels, g.X, g.Y, g.Width, g.Height);  // g.X/g.Y are sheet coordinates
+```
+
+- Glyphs land only inside the rectangle, and every position (`AddedGlyph.X`/`Y` and each model's
+  chars) is in full-texture space, already offset by the rectangle's origin.
+- `scaleW`/`scaleH` and `PageWidth`/`PageHeight` report the full texture size, as the one-shot
+  `TargetRegion` does, so UVs computed from the model are correct for your texture.
+- Several fonts can share the rectangle: pass the same atlas to each `BeginIncremental`.
+- Overflow defaults to `Throw`. With `NewPage`, glyphs that don't fit go to new KernSmith-owned
+  pages of the full texture size, packed from `(0, 0)`; page 0 stays your texture. `Grow` throws
+  `ArgumentException`, since your rectangle can't grow.
+
 ## v1 limitations
 
 - **One session = one set of settings.** Every add uses the options the session was started
