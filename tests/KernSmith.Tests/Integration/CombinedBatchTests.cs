@@ -417,6 +417,32 @@ public class CombinedBatchTests
         }
     }
 
+    [Fact]
+    public void GenerateBatch_CombinedMode_RespectsCombinedMaxTextureSize()
+    {
+        var fontData = LoadTestFont();
+        var jobs = new[]
+        {
+            new BatchJob { FontData = fontData, Options = new FontGeneratorOptions { Size = 96, Characters = CharacterSet.Ascii } },
+            new BatchJob { FontData = fontData, Options = new FontGeneratorOptions { Size = 128, Characters = CharacterSet.Ascii } },
+        };
+
+        var result = BmFont.GenerateBatch(jobs, new BatchOptions
+        {
+            AtlasMode = BatchAtlasMode.Combined,
+            CombinedMaxTextureWidth = 512,
+            CombinedMaxTextureHeight = 512,
+        });
+
+        result.Results.ShouldAllBe(r => r.Success);
+        result.SharedPages!.Count.ShouldBeGreaterThan(1, "the glyphs need more than one 512x512 page");
+        foreach (var page in result.SharedPages!)
+        {
+            page.Width.ShouldBeLessThanOrEqualTo(512);
+            page.Height.ShouldBeLessThanOrEqualTo(512);
+        }
+    }
+
     private static long InkInRect(BmFontResult result, int id)
     {
         var ch = result.Model.Characters.Single(c => c.Id == id);

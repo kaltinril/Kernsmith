@@ -1158,7 +1158,7 @@ public static class BmFont
 
         if (options.AtlasMode == BatchAtlasMode.Combined)
         {
-            var (combinedResults, sharedPages) = GenerateBatchCombined(jobs, cache);
+            var (combinedResults, sharedPages) = GenerateBatchCombined(jobs, cache, options);
             totalSw.Stop();
             return new BatchResult { Results = combinedResults, SharedPages = sharedPages, TotalElapsed = totalSw.Elapsed };
         }
@@ -1193,7 +1193,7 @@ public static class BmFont
         return new BatchResult { Results = results, TotalElapsed = totalSw.Elapsed };
     }
 
-    private static (BatchJobResult[] Results, IReadOnlyList<AtlasPage> SharedPages) GenerateBatchCombined(IReadOnlyList<BatchJob> jobs, FontCache cache)
+    private static (BatchJobResult[] Results, IReadOnlyList<AtlasPage> SharedPages) GenerateBatchCombined(IReadOnlyList<BatchJob> jobs, FontCache cache, BatchOptions batchOptions)
     {
         // Validate: all jobs must use same TextureFormat.
         TextureFormat? requiredFormat = null;
@@ -1294,8 +1294,8 @@ public static class BmFont
             PackingEfficiency = firstOptions.PackingEfficiencyHint,
             PowerOfTwo = firstOptions.PowerOfTwo,
             AllowNonSquare = true,
-            MaxWidth = 4096,
-            MaxHeight = 4096,
+            MaxWidth = batchOptions.CombinedMaxTextureWidth,
+            MaxHeight = batchOptions.CombinedMaxTextureHeight,
         };
 
         var (estWidth, estHeight) = AtlasSizeEstimator.Estimate(glyphRects, sizingOptions);
