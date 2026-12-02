@@ -31,9 +31,13 @@ dotnet run --project apps/KernSmith.Ui
 ## Features
 
 - Font file loading and system font selection — browse or drag-and-drop TTF, OTF, TTC, WOFF and WOFF2 files, with a face selector for `.ttc` collections
+- Recent Fonts (File menu) listing the last 10 fonts opened
 - Font Inspector (Help menu) showing the loaded font's metadata
+- Keyboard Shortcuts dialog and an About box (Help menu)
+- View > Reset Layout restores both side panels to their default width
 - Bold, italic and force-synthetic bold/italic, hinting, super sampling and a kerning toggle
-- Real-time bitmap font preview, with a sample-text tab and optional auto-regenerate on change
+- Real-time bitmap font preview, with a sample-text tab and optional auto-regenerate on change; each tab has a zoom slider, and the scroll wheel zooms over the preview
+- UI scaling from 50% to 200% with Ctrl+Plus, Ctrl+Minus and Ctrl+0, or the scale buttons above the preview
 - Full effects configuration (outline with shape selector and Effect/Vector mode, fill color, gradient, shadow, hard shadow)
 - Anti-alias mode (None/Grayscale/Light/LCD, with LCD filter and subpixel order), distance field (SDF/MSDF/MTSDF), color palette, variable-font axis controls, synthetic width and italic angle, where the selected backend supports them
 - Channel packing and a configurable fallback character (per-channel content routing is preserved from a loaded `.bmfc`, but there is no editor for it yet)

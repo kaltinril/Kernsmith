@@ -21,7 +21,7 @@ FreeTypeSharp uses `[DllImport("freetype")]` extensively. It will **not** work i
 
 ### Mitigation
 
-- Phase 30 extracts FreeType usage into a separate plugin package (`KernSmith.Rasterizer.FreeType`).
+- Phase 30 extracts FreeType usage into a separate plugin package (`KernSmith.Rasterizers.FreeType`).
 - The core `KernSmith` package must contain zero `DllImport`/`LibraryImport` attributes.
 - CI assembly scanning test enforces this boundary.
 
@@ -191,7 +191,7 @@ FreeTypeSharp uses `[DllImport("freetype")]` extensively. It will **not** work i
 Two pure-managed rasterizer backends are viable under WASM:
 
 1. **`KernSmith.Rasterizers.StbTrueType`** (StbTrueTypeSharp) -- available today, validated in the Blazor WASM sample.
-2. **`KernSmith.Rasterizers.Native`** -- the future first-class WASM rasterizer. Fully custom, pure C#, **zero external NuGet/native dependencies** (only references `KernSmith` core). The csproj already sets `IsTrimmable`, `EnableTrimAnalyzer`, and `IsAotCompatible=true`, so it is trim/AOT/WASM-friendly by design and needs no `try/finally` Marshal cleanup (no unmanaged allocations). It renders TrueType and CFF/CFF2 fonts end to end (variable, color, SDF/MSDF included) and is verified by the platform smoke test on Android, Linux arm64, iOS (simulator) and Mac Catalyst (full AOT); it is not published to NuGet yet, and Blazor WASM is not yet runtime-verified.
+2. **`KernSmith.Rasterizers.Native`** -- the future first-class WASM rasterizer. Fully custom, pure C#, **zero external NuGet/native dependencies** (only references `KernSmith` core). The csproj already sets `IsTrimmable`, `EnableTrimAnalyzer`, and `IsAotCompatible=true`, so it is trim/AOT/WASM-friendly by design and needs no `try/finally` Marshal cleanup (no unmanaged allocations). It renders TrueType and CFF/CFF2 fonts end to end (variable, color, SDF/MSDF included) and is verified by the platform smoke test on Android, Linux arm64, iOS (simulator) and Mac Catalyst (full AOT); CI also runs it in Blazor WASM (AOT) under headless Chromium and checks its output hash against the determinism manifest. It is not published to NuGet yet.
 
 ### StbTrueTypeSharp Findings
 

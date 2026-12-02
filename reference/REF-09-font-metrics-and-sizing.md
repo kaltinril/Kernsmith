@@ -555,12 +555,17 @@ The rasterization pipeline differs at every stage: outline interpretation, scan 
 - Only applied when font lacks native italic flag (`style_flags & 0x02 == 0`)
 - Angle is NOT configurable in FreeType
 
+### Native
+
+- Shears the outline before rasterizing, so the italic angle is configurable: `FontGeneratorOptions.ItalicAngle` (default 12, -60 to 60 degrees)
+- Only Native reports `SupportsItalicAngle`; on other backends a value other than 12 throws `NotSupportedException`
+
 ### Windows GDI
 
 - `CreateFont()` with `lfItalic = TRUE` applies 12-degree shear during rasterization
 - GDI also uses approximately 12-degree shear for synthetic italic
 - Visual differences arise from different hinting engines (GDI ClearType vs FreeType grayscale) and rasterization, not the angle
-- Cannot be fixed while using FreeType — would require a pluggable rasterizer (Phase 78)
+- Matching GDI output exactly means using the GDI backend
 
 ### Font's Own Italic Angle
 
@@ -591,7 +596,8 @@ The rasterization pipeline differs at every stage: outline interpretation, scan 
 - `FT_Glyph_StrokeBorder(glyph, stroker, inside=false, destroy=true)` --- strokes OUTER contour only
 - Produces geometrically precise outline that never fills counters
 - Vector-based: follows actual glyph contour topology
-- Currently disabled due to compositing integration issues (Phase 12 Track D)
+- Currently disabled due to compositing integration issues (Phase 12 Track D); FreeType does not report `SupportsOutlineStroke`
+- Vector outlines are available on the Native backend instead: `OutlineMode.Vector` strokes the glyph's vector outline with its own managed stroker (`OutlineStroker`)
 
 ### Windows GDI
 

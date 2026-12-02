@@ -25,7 +25,7 @@
 - **Gradient fill** -- per-glyph vertical/angled gradients with midpoint, offset, scale, and cyclic control
 - **Drop shadow** -- offset, color, opacity, and two-parameter blur control (kernel size + passes)
 - **Atlas variants** -- an unoffset dropshadow silhouette packed into the same shared atlas PNG as the primary font, with its own `.fnt` (see [Atlas Variants](docs/core/atlas-variants.md))
-- **Incremental glyph addition** -- add glyphs to an existing atlas at runtime without moving anything already placed; several fonts can grow into one shared `IncrementalAtlas`, `IncrementalAtlas.ForRegion` packs into a rectangle of a texture you own, and atlas variants such as the drop shadow are added alongside each glyph (see [Incremental Glyph Addition](docs/core/incremental-glyph-addition.md))
+- **Incremental glyph addition** -- add glyphs to an existing atlas at runtime without moving anything already placed; several fonts can grow into one shared `IncrementalAtlas`, `IncrementalAtlas.ForRegion` packs into a rectangle of a texture you own, atlas variants such as the drop shadow are added alongside each glyph, and an `AdditionOverflowPolicy` picks what happens when a glyph doesn't fit (`Grow`, `NewPage`, `Throw`, or `GrowThenNewPage`, which grows to the size cap and then adds pages) (see [Incremental Glyph Addition](docs/core/incremental-glyph-addition.md))
 - **Gamma correction** -- adjust grayscale coverage to darken or lighten rendered glyphs (FreeType and Native)
 - **Hint levels** -- `HintLevel` picks how strongly outlines are grid-fitted (`None`, `Light`, `Normal`, `Full`), independent of the anti-alias mode; each backend lists the levels it implements and an unlisted level steps down to the nearest one it has
 - **Fractional metrics** -- `FractionalMetrics` writes each glyph's unrounded advance and left side bearing (and what hinting moved them by) as `kernsmithchar` lines in the `.fnt` metadata, in 1/64 px, for renderers that lay text out fractionally
@@ -52,7 +52,7 @@
 - **System font loading** -- generate from installed fonts by family name, with a font registry for platforms without system font access
 - **Web/CDN font sourcing** -- fetch WOFF2/WOFF fonts from font CDNs (Bunny Fonts, Google Fonts) via the `KernSmith.Fonts.Web` package, ideal for WASM where there is no filesystem
 - **Fully in-memory** -- entire pipeline runs without touching disk unless you call `ToFile()`
-- **Batch generation** -- parallel multi-font generation with font caching
+- **Batch generation** -- parallel multi-font generation with font caching, optionally packed into one shared atlas (`BatchAtlasMode.Combined`)
 - **Pipeline metrics** -- stage-level timing breakdown for profiling
 - **Cross-platform** -- Windows, Linux, macOS, Android, iOS, Mac Catalyst and Blazor WASM via .NET 8.0 and .NET 10.0 (see [Platform Support](#platform-support))
 - **Pluggable rasterizers** -- swap rendering backends to match your platform and feature needs
