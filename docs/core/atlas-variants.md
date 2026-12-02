@@ -96,14 +96,13 @@ glyph sources into one shared atlas pass, then splits the placements back out pe
 dropshadow variant is just two sources (primary glyphs + shadow silhouette glyphs, same character
 set) submitted to it.
 
-The same mechanism is intended to eventually support **multi-font packing** -- mixing glyphs from
-two entirely different fonts into one shared atlas, so drawing mixed-font text never switches
-texture either. That is **not implemented** -- there's no public API today for submitting a second
-font's glyphs as an atlas-group source, and `FontGeneratorOptions.Variants` only expresses
-same-font variants of one character set. If you're building something that wants multi-font
-packing, treat this as the extension point to design against, not a ready-made feature: expect to
-add a new config surface (something that isn't `AtlasVariant`, since that assumes one font) and
-wire it through `AtlasGroupBuilder` the same way the dropshadow variant does in `BmFont.cs`.
+`FontGeneratorOptions.Variants` only expresses same-font variants of one character set. To put
+several different fonts in one atlas, use `BatchAtlasMode.Combined` in `BmFont.GenerateBatch`, or
+a shared `IncrementalAtlas` for fonts that grow at runtime.
+
+Variants also work in incremental sessions: each added character gets its variant glyphs on the
+same pages as its main glyph. See
+[Incremental Glyph Addition](incremental-glyph-addition.md#atlas-variants-drop-shadow).
 
 ## CLI / `.bmfc`
 

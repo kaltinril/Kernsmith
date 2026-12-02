@@ -61,6 +61,7 @@ the session API, the blit contract, and overflow policies.
 |--------|-------------|
 | `BeginIncremental(byte[] fontData, FontGeneratorOptions? options = null, AdditionOverflowPolicy overflowPolicy = Grow)` | Start an empty session; the first `AddGlyphs` sizes the atlas exactly as `Generate` would. |
 | `ResumeIncremental(byte[] fontData, FontGeneratorOptions options, BmFontModel existing, AdditionOverflowPolicy overflowPolicy = Grow)` | Resume from an existing model (e.g. a loaded `.fnt`); occupancy, characters, and kerning are recovered from it. Options must match the ones the model was generated with. |
+| `ResumeIncremental(byte[] fontData, FontGeneratorOptions options, BmFontModel existing, IReadOnlyDictionary<string, BmFontModel> existingVariants, AdditionOverflowPolicy overflowPolicy = Grow)` | Resume a font with `Variants` (e.g. a drop shadow) from its main and variant models, such as `BmFontResult.Model` and `BmFontResult.VariantModels`. The keys must be exactly the variant names in `options.Variants`, and every variant model must have the main model's page geometry. |
 | `BeginIncremental(byte[] fontData, FontGeneratorOptions? options, IncrementalAtlas atlas)` | Start a session packing into an `IncrementalAtlas` shared with other fonts. The atlas (`new IncrementalAtlas(int maxWidth, int maxHeight, AdditionOverflowPolicy overflowPolicy = Grow)`) holds the size cap and policy; the font's own `MaxTextureWidth`/`MaxTextureHeight` are ignored. `IncrementalAtlas.ForRegion(textureWidth, textureHeight, x, y, width, height, overflowPolicy = Throw)` packs into a rectangle of a caller-owned texture instead (full-texture positions and `scaleW`/`scaleH`; `Grow` rejected). The four-argument `BeginIncremental` also takes an optional `atlas`. |
 
 ## Generating from a config file
@@ -120,6 +121,8 @@ Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 | Method | Description |
 |--------|-------------|
 | `GenerateBatch(IReadOnlyList<BatchJob> jobs, BatchOptions? options = null)` | Generate multiple fonts, optionally in parallel with font caching. Returns a `BatchResult` with per-job outcomes and timing. |
+
+`BatchOptions.AtlasMode = BatchAtlasMode.Combined` packs every job into one shared atlas, returned in `BatchResult.SharedPages` and capped by `CombinedMaxTextureWidth`/`CombinedMaxTextureHeight` (default 4096). All jobs must use the same `TextureFormat`; channel packing is not supported. The default, `Separate`, gives each font its own atlas.
 
 ## Font registration
 

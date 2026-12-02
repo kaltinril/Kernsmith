@@ -129,6 +129,7 @@ rectangles — keep incremental atlases glyphs-only.
 | `FailedCodepoints` | Codepoints the font cannot render. |
 | `AlreadyPresent` | Re-adds are a no-op, reported here rather than thrown. |
 | `PageGrown`, `PageWidth`, `PageHeight`, `PageCount` | Current page geometry; see [overflow policies](#when-a-glyph-doesnt-fit). |
+| `VariantAdded` | The variant glyphs added by this call, keyed by variant name: one per `Added` entry, on the same pages. Empty when the font has no variants; see [atlas variants](#atlas-variants-drop-shadow). |
 
 `session.CurrentModel` materializes the full up-to-date `BmFontModel` on demand (it round-trips
 through the standard formatters/readers like a `Generate` model), for when you want to persist
