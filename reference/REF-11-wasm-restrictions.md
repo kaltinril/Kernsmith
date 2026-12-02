@@ -17,11 +17,11 @@ This document compiles research findings from Phase 31 on .NET Blazor WebAssembl
 
 ### KernSmith Impact
 
-FreeTypeSharp uses `[DllImport("freetype")]` extensively. It will **not** work in browser WASM without compiling FreeType to WASM via Emscripten -- a major undertaking. This is the primary motivation for Phase 30 extracting FreeType to a plugin package, keeping the core library free of native dependencies.
+FreeTypeSharp uses `[DllImport("freetype")]` extensively. It will **not** work in browser WASM without compiling FreeType to WASM via Emscripten -- a major undertaking. That is why FreeType lives in its own plugin package, keeping the core library free of native dependencies.
 
 ### Mitigation
 
-- Phase 30 extracts FreeType usage into a separate plugin package (`KernSmith.Rasterizers.FreeType`).
+- FreeType usage lives in a separate plugin package (`KernSmith.Rasterizers.FreeType`).
 - The core `KernSmith` package must contain zero `DllImport`/`LibraryImport` attributes.
 - CI assembly scanning test enforces this boundary.
 
@@ -191,7 +191,7 @@ FreeTypeSharp uses `[DllImport("freetype")]` extensively. It will **not** work i
 Two pure-managed rasterizer backends are viable under WASM:
 
 1. **`KernSmith.Rasterizers.StbTrueType`** (StbTrueTypeSharp) -- available today, validated in the Blazor WASM sample.
-2. **`KernSmith.Rasterizers.Native`** -- the future first-class WASM rasterizer. Fully custom, pure C#, **zero external NuGet/native dependencies** (only references `KernSmith` core). The csproj already sets `IsTrimmable`, `EnableTrimAnalyzer`, and `IsAotCompatible=true`, so it is trim/AOT/WASM-friendly by design and needs no `try/finally` Marshal cleanup (no unmanaged allocations). It renders TrueType and CFF/CFF2 fonts end to end (variable, color, SDF/MSDF included) and is verified by the platform smoke test on Android, Linux arm64, iOS (simulator) and Mac Catalyst (full AOT); CI also runs it in Blazor WASM (AOT) under headless Chromium and checks its output hash against the determinism manifest. It is not published to NuGet yet.
+2. **`KernSmith.Rasterizers.Native`** -- a first-class WASM rasterizer. Fully custom, pure C#, **zero external NuGet/native dependencies** (only references `KernSmith` core). The csproj sets `IsTrimmable`, `EnableTrimAnalyzer`, and `IsAotCompatible=true`, so it is trim/AOT/WASM-friendly by design and needs no `try/finally` Marshal cleanup (no unmanaged allocations). It renders TrueType and CFF/CFF2 fonts end to end (variable, color, SDF/MSDF included) and is verified by the platform smoke test on Android, Linux arm64, iOS (simulator) and Mac Catalyst (full AOT); CI also runs it in Blazor WASM (AOT) under headless Chromium and checks its output hash against the determinism manifest. It is not published to NuGet yet.
 
 ### StbTrueTypeSharp Findings
 
@@ -209,7 +209,7 @@ Two pure-managed rasterizer backends are viable under WASM:
 ### KernSmith Impact
 
 - StbTrueTypeSharp is viable for WASM today and has been validated in the Blazor WASM sample app.
-- The pure-C# `KernSmith.Rasterizers.Native` backend is the intended long-term WASM rasterizer (zero native deps, AOT/trim-clean). It renders under browser-wasm (CI runs the AOT-published Blazor sample headless and checks Native's output hash), but it is unpublished, so use StbTrueType for shipping WASM builds today.
+- The pure-C# `KernSmith.Rasterizers.Native` backend (zero native deps, AOT/trim-clean) runs under browser-wasm; CI runs the AOT-published Blazor sample headless and checks Native's output hash. It is not on NuGet yet, so shipping WASM builds use StbTrueType.
 - The mitigations below apply to StbTrueTypeSharp; the Native backend has no unmanaged allocations to wrap.
 - All unmanaged allocations (StbTrueTypeSharp) must be wrapped in `try/finally`.
 - Bitmap data must be copied to managed `byte[]` immediately, then the unmanaged buffer freed.

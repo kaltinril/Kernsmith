@@ -590,13 +590,13 @@ The rasterization pipeline differs at every stage: outline interpretation, scan 
 - Pixels near an inner stroke wall get an inner outline ring
 - Applied in OutlineEffect.cs when building the RGBA output from the EDT
 
-### FT_Stroker (FreeType Native) --- Implemented but Disabled
+### FT_Stroker (FreeType Native) --- Not Wired Up
 
 - `FT_Stroker_New`, `FT_Stroker_Set` (radius in 26.6 fixed-point)
 - `FT_Glyph_StrokeBorder(glyph, stroker, inside=false, destroy=true)` --- strokes OUTER contour only
 - Produces geometrically precise outline that never fills counters
 - Vector-based: follows actual glyph contour topology
-- Currently disabled due to compositing integration issues (Phase 12 Track D); FreeType does not report `SupportsOutlineStroke`
+- FreeType has an internal `RasterizeOutline` using `FT_Stroker`, but nothing calls it: the backend reports `SupportsOutlineStroke => false` and does not implement `RasterizeOutlineLayer`, so its outlines (`OutlineMode.Vector` included) come from the bitmap outline effect
 - Vector outlines are available on the Native backend instead: `OutlineMode.Vector` strokes the glyph's vector outline with its own managed stroker (`OutlineStroker`)
 
 ### Windows GDI
