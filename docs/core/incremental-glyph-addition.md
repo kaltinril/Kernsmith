@@ -205,10 +205,12 @@ var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
 - The overflow policy (argument to `BeginSharedAtlas`) applies to the whole atlas. When one
   font's add grows the page, every font's `PageWidth`/`PageHeight` and model `scaleW`/`scaleH`
   change; that add's result reports `PageGrown`. Under `NewPage`, every font's model gains the page.
-- The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it.
+- The session holds the size cap: `BeginSharedAtlas(overflowPolicy, maxTextureWidth,
+  maxTextureHeight)` (default 1024x1024) caps the first page size and `Grow`. Each font's own
+  `MaxTextureWidth`/`MaxTextureHeight` is ignored.
+- The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it,
+  within the session's cap.
 - Each font packs with its own padding and spacing.
-- Every font must use the same `MaxTextureWidth`/`MaxTextureHeight`; `AddFont` throws
-  `ArgumentException` otherwise.
 - There is no shared resume: start a new shared session to rebuild after a restart.
 
 ## v1 limitations

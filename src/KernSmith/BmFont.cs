@@ -218,9 +218,19 @@ public static class BmFont
     /// <see cref="BmFontSharedAtlasSession.AddFont"/>.
     /// </summary>
     /// <param name="overflowPolicy">What to do when a new glyph of any font does not fit (default: grow the page).</param>
+    /// <param name="maxTextureWidth">Maximum page width in pixels, for initial sizing and <see cref="AdditionOverflowPolicy.Grow"/>. Each font's own <see cref="FontGeneratorOptions.MaxTextureWidth"/> is ignored.</param>
+    /// <param name="maxTextureHeight">Maximum page height in pixels, for initial sizing and <see cref="AdditionOverflowPolicy.Grow"/>. Each font's own <see cref="FontGeneratorOptions.MaxTextureHeight"/> is ignored.</param>
     public static BmFontSharedAtlasSession BeginSharedAtlas(
-        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow)
-        => new(overflowPolicy);
+        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow,
+        int maxTextureWidth = 1024,
+        int maxTextureHeight = 1024)
+    {
+        if (maxTextureWidth <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxTextureWidth), $"maxTextureWidth must be positive, was {maxTextureWidth}.");
+        if (maxTextureHeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxTextureHeight), $"maxTextureHeight must be positive, was {maxTextureHeight}.");
+        return new(overflowPolicy, maxTextureWidth, maxTextureHeight);
+    }
 
     /// <summary>v1 unsupported-options guard for incremental sessions (phase 183).</summary>
     internal static void ValidateIncrementalOptions(FontGeneratorOptions options)

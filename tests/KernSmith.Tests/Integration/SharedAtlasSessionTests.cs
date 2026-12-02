@@ -255,15 +255,34 @@ public class SharedAtlasSessionTests
     }
 
     [Fact]
-    public void AddFont_MismatchedMaxTextureSize_ThrowsArgumentException()
+    public void AddFont_DifferentMaxTextureSizes_AreAccepted()
     {
         using var shared = BmFont.BeginSharedAtlas();
         shared.AddFont(Roboto(), Options(32));
         var other = Options(20);
         other.MaxTextureWidth = 2048;
 
-        Should.Throw<ArgumentException>(() => shared.AddFont(NotoSans(), other));
-        shared.Fonts.Count.ShouldBe(1);
+        shared.AddFont(NotoSans(), other);
+
+        shared.Fonts.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Grow_SessionCapLimitsGrowth_FontsOwnMaxTextureSizeIgnored()
+    {
+        using var shared = BmFont.BeginSharedAtlas(AdditionOverflowPolicy.Grow, maxTextureWidth: 128, maxTextureHeight: 128);
+        var roboto = shared.AddFont(Roboto(), Options(32)); // own cap: the 1024 default
+        var noto = shared.AddFont(NotoSans(), Options(48));
+
+        roboto.AddGlyphs("ASDF");
+        shared.PageWidth.ShouldBeLessThanOrEqualTo(128);
+        shared.PageHeight.ShouldBeLessThanOrEqualTo(128);
+
+        // 62 glyphs at 48px cannot fit 128x128; growing past the session cap must throw.
+        Should.Throw<AtlasPackingException>(() => noto.AddGlyphs(Alphabet));
+        shared.PageWidth.ShouldBeLessThanOrEqualTo(128);
+        shared.PageHeight.ShouldBeLessThanOrEqualTo(128);
+        noto.CurrentModel.Characters.ShouldBeEmpty();
     }
 
     [Fact]

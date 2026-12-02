@@ -88,12 +88,9 @@ public sealed class BmFontIncrementalSession : IDisposable
     /// <summary>Current page count; 0 before the first <see cref="AddGlyphs(string)"/> of a begin-session.</summary>
     public int PageCount => _atlas.State?.PageCount ?? 0;
 
-    /// <summary>The options this font was added with.</summary>
-    internal FontGeneratorOptions Options => _options;
-
     internal static BmFontIncrementalSession Begin(
         byte[] fontData, FontGeneratorOptions options, AdditionOverflowPolicy overflowPolicy)
-        => Begin(fontData, options, new IncrementalAtlas(overflowPolicy));
+        => Begin(fontData, options, new IncrementalAtlas(overflowPolicy, options.MaxTextureWidth, options.MaxTextureHeight));
 
     /// <summary>
     /// Starts an empty session packing into <paramref name="atlas"/>, which may already hold
@@ -157,7 +154,7 @@ public sealed class BmFontIncrementalSession : IDisposable
             fontData, options, systemFontName: null, subsetToCharacterSet: false);
         try
         {
-            var atlas = new IncrementalAtlas(overflowPolicy);
+            var atlas = new IncrementalAtlas(overflowPolicy, options.MaxTextureWidth, options.MaxTextureHeight);
             var session = new BmFontIncrementalSession(prepared, options, atlas,
                 existingInfo: existing.Info, existingPages: existing.Pages);
             atlas.AddMember(session);
@@ -490,12 +487,20 @@ public sealed class BmFontIncrementalSession : IDisposable
     /// </summary>
     private MaxRectsState CreateInitialState(IReadOnlyList<GlyphRect> sortedRects)
     {
-        var sizingOptions = AtlasSizeEstimator.BuildSizingOptions(_options);
+        // The atlas cap replaces the font's own MaxTexture*: they are equal for a single-font
+        // session, and a shared atlas ignores each font's. The clamp bounds AutofitTexture's
+        // bump, which reads the font's options.
+        var sizingOptions = AtlasSizeEstimator.BuildSizingOptions(_options) with
+        {
+            MaxWidth = _atlas.MaxWidth,
+            MaxHeight = _atlas.MaxHeight,
+            AllowNonSquare = _atlas.MaxWidth != _atlas.MaxHeight,
+        };
         var (pageWidth, pageHeight) = AtlasSizeEstimator.ComputeInitialPageSize(
             sortedRects, _options, sizingOptions,
             (w, h) => FitsOnOnePage(sortedRects, w, h));
 
-        return new MaxRectsState(pageWidth, pageHeight, 1);
+        return new MaxRectsState(Math.Min(pageWidth, _atlas.MaxWidth), Math.Min(pageHeight, _atlas.MaxHeight), 1);
     }
 
     private static bool FitsOnOnePage(IReadOnlyList<GlyphRect> sortedRects, int pageWidth, int pageHeight)
@@ -541,13 +546,13 @@ public sealed class BmFontIncrementalSession : IDisposable
                         // AutofitTexture bump), capped at the configured maximums.
                         var (newWidth, newHeight) = AtlasSizeEstimator.BumpSize(
                             width, height, powerOfTwo: true,
-                            _options.MaxTextureWidth, _options.MaxTextureHeight);
+                            _atlas.MaxWidth, _atlas.MaxHeight);
 
                         if (newWidth == width && newHeight == height)
                             throw new AtlasPackingException(
                                 $"Glyph U+{rect.Id:X4} ({rect.Width}x{rect.Height}) does not fit and the atlas " +
                                 $"is already at its maximum size ({width}x{height}, " +
-                                $"MaxTextureWidth={_options.MaxTextureWidth}, MaxTextureHeight={_options.MaxTextureHeight}).");
+                                $"MaxTextureWidth={_atlas.MaxWidth}, MaxTextureHeight={_atlas.MaxHeight}).");
 
                         state.Grow(newWidth, newHeight);
                         pageGrown = true;

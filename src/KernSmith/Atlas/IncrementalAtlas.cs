@@ -2,7 +2,7 @@ namespace KernSmith.Atlas;
 
 /// <summary>
 /// The packing state behind one or more <see cref="BmFontIncrementalSession"/>s: one
-/// <see cref="MaxRectsState"/>, one overflow policy, and the fonts placed in it. A
+/// <see cref="MaxRectsState"/>, one overflow policy, one page-size cap, and the fonts placed in it. A
 /// single-font session owns a private one; <see cref="BmFontSharedAtlasSession"/> shares one
 /// across all its fonts.
 /// </summary>
@@ -10,12 +10,20 @@ internal sealed class IncrementalAtlas
 {
     private readonly List<BmFontIncrementalSession> _members = new();
 
-    public IncrementalAtlas(AdditionOverflowPolicy overflowPolicy)
+    public IncrementalAtlas(AdditionOverflowPolicy overflowPolicy, int maxWidth, int maxHeight)
     {
         OverflowPolicy = overflowPolicy;
+        MaxWidth = maxWidth;
+        MaxHeight = maxHeight;
     }
 
     public AdditionOverflowPolicy OverflowPolicy { get; }
+
+    /// <summary>Page width cap for initial sizing and Grow; members' own options are not consulted.</summary>
+    public int MaxWidth { get; }
+
+    /// <summary>Page height cap for initial sizing and Grow; members' own options are not consulted.</summary>
+    public int MaxHeight { get; }
 
     /// <summary>Null until the first batch with glyphs sizes the page.</summary>
     public MaxRectsState? State { get; set; }

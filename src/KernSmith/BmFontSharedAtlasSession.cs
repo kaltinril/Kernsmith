@@ -16,7 +16,8 @@ namespace KernSmith;
 /// be called from one thread at a time.</para>
 /// <para>The first batch with glyphs, from whichever font, sizes the page exactly as
 /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/> would for that batch with that
-/// font's options. Every font packs with its own padding and spacing.</para>
+/// font's options, capped at the session's <see cref="MaxTextureWidth"/>/<see cref="MaxTextureHeight"/>.
+/// Every font packs with its own padding and spacing.</para>
 /// <para>The overflow policy applies to the whole atlas. Under
 /// <see cref="AdditionOverflowPolicy.Grow"/> a batch of one font can enlarge the page; every
 /// font's <see cref="BmFontIncrementalSession.PageWidth"/>/<see cref="BmFontIncrementalSession.PageHeight"/>
@@ -31,10 +32,16 @@ public sealed class BmFontSharedAtlasSession : IDisposable
     private readonly IncrementalAtlas _atlas;
     private bool _disposed;
 
-    internal BmFontSharedAtlasSession(AdditionOverflowPolicy overflowPolicy)
+    internal BmFontSharedAtlasSession(AdditionOverflowPolicy overflowPolicy, int maxTextureWidth, int maxTextureHeight)
     {
-        _atlas = new IncrementalAtlas(overflowPolicy);
+        _atlas = new IncrementalAtlas(overflowPolicy, maxTextureWidth, maxTextureHeight);
     }
+
+    /// <summary>Maximum page width in pixels, set by <see cref="BmFont.BeginSharedAtlas"/>.</summary>
+    public int MaxTextureWidth => _atlas.MaxWidth;
+
+    /// <summary>Maximum page height in pixels, set by <see cref="BmFont.BeginSharedAtlas"/>.</summary>
+    public int MaxTextureHeight => _atlas.MaxHeight;
 
     /// <summary>Current page width in pixels; 0 before the first glyph is added.</summary>
     public int PageWidth => _atlas.State?.PageWidth ?? 0;
@@ -56,10 +63,10 @@ public sealed class BmFontSharedAtlasSession : IDisposable
     /// </summary>
     /// <remarks>
     /// The options unsupported by <see cref="BmFont.BeginIncremental"/> are unsupported here
-    /// too (<see cref="NotSupportedException"/>). Every font must use the same
+    /// too (<see cref="NotSupportedException"/>). The font's own
     /// <see cref="FontGeneratorOptions.MaxTextureWidth"/> and
-    /// <see cref="FontGeneratorOptions.MaxTextureHeight"/>, since they cap the one shared page;
-    /// a mismatch throws <see cref="ArgumentException"/>.
+    /// <see cref="FontGeneratorOptions.MaxTextureHeight"/> are ignored: the session's
+    /// <see cref="MaxTextureWidth"/>/<see cref="MaxTextureHeight"/> cap the one shared page.
     /// </remarks>
     /// <param name="fontData">Raw TTF/OTF/WOFF/WOFF2 file bytes.</param>
     /// <param name="options">Generation options for this font, or null for defaults.</param>
@@ -69,17 +76,6 @@ public sealed class BmFontSharedAtlasSession : IDisposable
         ArgumentNullException.ThrowIfNull(fontData);
         options ??= new FontGeneratorOptions();
         BmFont.ValidateIncrementalOptions(options);
-
-        if (_atlas.Members.Count > 0)
-        {
-            var first = _atlas.Members[0].Options;
-            if (options.MaxTextureWidth != first.MaxTextureWidth || options.MaxTextureHeight != first.MaxTextureHeight)
-                throw new ArgumentException(
-                    $"Options max texture size {options.MaxTextureWidth}x{options.MaxTextureHeight} does not match " +
-                    $"the shared atlas's {first.MaxTextureWidth}x{first.MaxTextureHeight}. Every font in a shared " +
-                    "atlas must use the same MaxTextureWidth and MaxTextureHeight.",
-                    nameof(options));
-        }
 
         return BmFontIncrementalSession.Begin(fontData, options, _atlas);
     }
