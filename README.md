@@ -25,7 +25,7 @@
 - **Gradient fill** -- per-glyph vertical/angled gradients with midpoint, offset, scale, and cyclic control
 - **Drop shadow** -- offset, color, opacity, and two-parameter blur control (kernel size + passes)
 - **Atlas variants** -- an unoffset dropshadow silhouette packed into the same shared atlas PNG as the primary font, with its own `.fnt` (see [Atlas Variants](docs/core/atlas-variants.md))
-- **Incremental glyph addition** -- add glyphs to an existing atlas at runtime without moving anything already placed (see [Incremental Glyph Addition](docs/core/incremental-glyph-addition.md))
+- **Incremental glyph addition** -- add glyphs to an existing atlas at runtime without moving anything already placed; several fonts can grow into one shared `IncrementalAtlas`, `IncrementalAtlas.ForRegion` packs into a rectangle of a texture you own, and atlas variants such as the drop shadow are added alongside each glyph (see [Incremental Glyph Addition](docs/core/incremental-glyph-addition.md))
 - **Gamma correction** -- adjust grayscale coverage to darken or lighten rendered glyphs (FreeType and Native)
 - **Hint levels** -- `HintLevel` picks how strongly outlines are grid-fitted (`None`, `Light`, `Normal`, `Full`), independent of the anti-alias mode; each backend lists the levels it implements and an unlisted level steps down to the nearest one it has
 - **Fractional metrics** -- `FractionalMetrics` writes each glyph's unrounded advance and left side bearing (and what hinting moved them by) as `kernsmithchar` lines in the `.fnt` metadata, in 1/64 px, for renderers that lay text out fractionally
@@ -374,6 +374,8 @@ foreach (var job in result.Results)
         job.Result!.ToFile($"output/font-{job.Index}");
 }
 ```
+
+Set `AtlasMode = BatchAtlasMode.Combined` to pack every job into one shared atlas (`result.SharedPages`), capped by `CombinedMaxTextureWidth`/`CombinedMaxTextureHeight` (default 4096). All jobs must use the same `TextureFormat`, and channel packing is not supported.
 
 ### Face Cache
 

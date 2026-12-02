@@ -10,7 +10,8 @@ KernSmith is a cross-platform .NET library that generates BMFont-compatible bitm
 - **Advanced rendering** -- SDF, super sampling, color fonts (COLR/CPAL, CBDT/sbix), variable fonts, channel packing
 - **Atlas packing** -- MaxRects and Skyline algorithms with autofit and power-of-two support
 - **In-memory pipeline** -- the entire pipeline runs without touching disk unless you explicitly write output
-- **Batch generation** -- parallel multi-font generation with font caching and pipeline metrics
+- **Incremental generation** -- add glyphs to an atlas at runtime without moving placed ones, for one font or several sharing an atlas (see [Incremental Glyph Addition](core/incremental-glyph-addition.md))
+- **Batch generation** -- parallel multi-font generation with font caching and pipeline metrics, or one combined atlas for every font
 - **Config formats** -- read and write BMFont `.bmfc` and libGDX Hiero `.hiero` configuration files
 
 ## Documentation Sections
