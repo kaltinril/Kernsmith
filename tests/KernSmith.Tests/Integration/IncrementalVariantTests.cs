@@ -182,6 +182,45 @@ public class IncrementalVariantTests
     }
 
     [Fact]
+    public void SharedAtlas_VariantFontAndSecondFont_NeverOverlapAcrossGrowAndRollback()
+    {
+        var fontData = LoadTestFont();
+        var atlas = new IncrementalAtlas(256, 256);
+        using var shadowed = BmFont.BeginIncremental(fontData, Options(), atlas);
+        using var other = BmFont.BeginIncremental(fontData, new FontGeneratorOptions { Size = 20 }, atlas);
+
+        var grew = false;
+        grew |= shadowed.AddGlyphs("AB").PageGrown;
+        grew |= other.AddGlyphs("xy").PageGrown;
+        grew |= shadowed.AddGlyphs("CDEFGHIJ").PageGrown;
+        grew |= other.AddGlyphs("abc").PageGrown;
+        grew.ShouldBeTrue("no add grew the shared page");
+
+        // Too much for the 256x256 cap: some glyphs place before one fails, and the batch
+        // rolls back by rebuilding free space from every font's committed occupancy.
+        var tooMuch = Ascii + new string(Enumerable.Range(0xC0, 0x40).Select(c => (char)c).ToArray());
+        Should.Throw<AtlasPackingException>(() => shadowed.AddGlyphs(tooMuch));
+        shadowed.CurrentModel.Characters.ShouldNotContain(c => c.Id == (int)'Z');
+
+        other.AddGlyphs("defghijklmnopqrstuvwz0123456789");
+        shadowed.AddGlyphs("K");
+
+        var all = shadowed.CurrentModel.Characters.Select(c => ("main", c))
+            .Concat(shadowed.CurrentVariantModels[Shadow].Characters.Select(c => ("shadow", c)))
+            .Concat(other.CurrentModel.Characters.Select(c => ("other", c)))
+            .Where(x => x.c.Width > 0 && x.c.Height > 0)
+            .ToList();
+        for (var i = 0; i < all.Count; i++)
+            for (var j = i + 1; j < all.Count; j++)
+                Overlaps(all[i].c, all[j].c).ShouldBeFalse(
+                    $"{all[i].Item1} U+{all[i].c.Id:X4} overlaps {all[j].Item1} U+{all[j].c.Id:X4}");
+
+        foreach (var model in new[] { shadowed.CurrentModel, shadowed.CurrentVariantModels[Shadow], other.CurrentModel })
+            (model.Common.ScaleW, model.Common.ScaleH, model.Common.Pages)
+                .ShouldBe((atlas.PageWidth, atlas.PageHeight, atlas.PageCount));
+    }
+
+    [Fact]
     public void NoVariants_VariantResultsAreEmpty()
     {
         using var session = BmFont.BeginIncremental(LoadTestFont(), new FontGeneratorOptions { Size = 32 });
