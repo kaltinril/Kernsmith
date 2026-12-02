@@ -180,10 +180,12 @@ The no-fit behavior is chosen per session via `AdditionOverflowPolicy`
 | `Grow` (default) | Double the smaller page dimension (power-of-two, like `AutofitTexture`) up to `MaxTextureWidth`/`MaxTextureHeight`, then throw `AtlasPackingException`. Existing placements stay valid. |
 | `NewPage` | Add another page; never fails (unless a single glyph exceeds an entire page). |
 | `Throw` | Throw `AtlasPackingException` immediately — for fixed-size consumers. |
+| `GrowThenNewPage` | Grow like `Grow` up to `MaxTextureWidth`/`MaxTextureHeight`, then add a new page at that maximum size instead of throwing. A glyph larger than a whole max-size page still throws. Not allowed with `IncrementalAtlas.ForRegion`. |
 
 After a `Grow`, the result reports `PageGrown = true` with the new `PageWidth`/`PageHeight`:
 reallocate the texture and copy the old contents to `(0, 0)` — old pixels never move. After a
-`NewPage`, `PageCount` increases and new glyphs may carry a higher `PageIndex`.
+`NewPage`, `PageCount` increases and new glyphs may carry a higher `PageIndex`. A
+`GrowThenNewPage` add can report both.
 
 ## Several fonts in one atlas
 
@@ -206,8 +208,8 @@ var b = title.AddGlyphs("Menu");   // same texture as body's glyphs
   is ignored, and passing `BeginIncremental` a non-default policy that differs from the atlas's
   throws `ArgumentException`.
 - When one font's add grows the page, every font's `PageWidth`/`PageHeight` and model
-  `scaleW`/`scaleH` change; that add's result reports `PageGrown`. Under `NewPage`, every font's
-  model gains the page. The atlas's own `PageWidth`/`PageHeight`/`PageCount` track the same values.
+  `scaleW`/`scaleH` change; that add's result reports `PageGrown`. Under `NewPage` (or
+  `GrowThenNewPage` at the cap), every font's model gains the page. The atlas's own `PageWidth`/`PageHeight`/`PageCount` track the same values.
 - The first batch with glyphs, from whichever font, sizes the page as `Generate` would for it,
   within the atlas's cap.
 - Each font packs with its own padding and spacing.
@@ -264,8 +266,8 @@ foreach (var g in body.AddGlyphs("Hello").Added)
   `TargetRegion` does, so UVs computed from the model are correct for your texture.
 - Several fonts can share the rectangle: pass the same atlas to each `BeginIncremental`.
 - Overflow defaults to `Throw`. With `NewPage`, glyphs that don't fit go to new KernSmith-owned
-  pages of the full texture size, packed from `(0, 0)`; page 0 stays your texture. `Grow` throws
-  `ArgumentException`, since your rectangle can't grow.
+  pages of the full texture size, packed from `(0, 0)`; page 0 stays your texture. `Grow` and
+  `GrowThenNewPage` throw `ArgumentException`, since your rectangle can't grow.
 
 ## v1 limitations
 

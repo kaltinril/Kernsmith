@@ -393,9 +393,9 @@ public sealed class BmFontIncrementalSession : IDisposable
         var packState = _atlas.State;
 
         // Transactional batch: nothing is committed to session state until every
-        // placement succeeds, so a mid-batch overflow (Throw policy, or Grow at the
-        // maximum size) leaves the session exactly at its pre-batch state. The pack
-        // state — already mutated by the batch's successful placements — is rebuilt
+        // placement succeeds, so a mid-batch overflow (Throw policy, Grow at the
+        // maximum size, or a glyph larger than a whole page) leaves the session exactly
+        // at its pre-batch state. The pack state — already mutated by the batch's successful placements — is rebuilt
         // from the committed occupancy of every font in the atlas, the same reconstruction
         // Resume performs.
         var preBatchWidth = packState.PageWidth;
@@ -626,17 +626,9 @@ public sealed class BmFontIncrementalSession : IDisposable
                     $"overflow policy is {nameof(AdditionOverflowPolicy.Throw)}.");
 
             case AdditionOverflowPolicy.NewPage:
-                {
-                    state.AddPage();
-                    var placement = state.TryPlace(rect);
-                    if (placement is null)
-                        throw new AtlasPackingException(
-                            $"Glyph U+{rect.Id:X4} ({rect.Width}x{rect.Height}) is larger than an entire " +
-                            $"{state.PageWidth}x{state.PageHeight} page.");
-                    return placement.Value;
-                }
+                return PlaceOnNewPage(state, rect);
 
-            default: // AdditionOverflowPolicy.Grow
+            default: // AdditionOverflowPolicy.Grow or GrowThenNewPage
                 {
                     while (true)
                     {
@@ -650,10 +642,14 @@ public sealed class BmFontIncrementalSession : IDisposable
                             _atlas.MaxWidth, _atlas.MaxHeight);
 
                         if (newWidth == width && newHeight == height)
+                        {
+                            if (_atlas.OverflowPolicy == AdditionOverflowPolicy.GrowThenNewPage)
+                                return PlaceOnNewPage(state, rect);
                             throw new AtlasPackingException(
                                 $"Glyph U+{rect.Id:X4} ({rect.Width}x{rect.Height}) does not fit and the atlas " +
                                 $"is already at its maximum size ({width}x{height}, " +
                                 $"MaxTextureWidth={_atlas.MaxWidth}, MaxTextureHeight={_atlas.MaxHeight}).");
+                        }
 
                         state.Grow(newWidth, newHeight);
                         pageGrown = true;
@@ -664,6 +660,17 @@ public sealed class BmFontIncrementalSession : IDisposable
                     }
                 }
         }
+    }
+
+    private static GlyphPlacement PlaceOnNewPage(MaxRectsState state, GlyphRect rect)
+    {
+        state.AddPage();
+        var placement = state.TryPlace(rect);
+        if (placement is null)
+            throw new AtlasPackingException(
+                $"Glyph U+{rect.Id:X4} ({rect.Width}x{rect.Height}) is larger than an entire " +
+                $"{state.PageWidth}x{state.PageHeight} page.");
+        return placement.Value;
     }
 
     // ---------------------------------------------------------------

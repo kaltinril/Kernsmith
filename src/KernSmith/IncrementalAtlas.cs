@@ -18,7 +18,8 @@ namespace KernSmith;
 /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/> would for that batch, within the
 /// cap; a <see cref="ForRegion"/> atlas's page is the whole texture. Every font packs with its own padding and spacing.</para>
 /// <para>When one font's add grows the page (<see cref="AdditionOverflowPolicy.Grow"/>) or adds
-/// one (<see cref="AdditionOverflowPolicy.NewPage"/>), every font's
+/// one (<see cref="AdditionOverflowPolicy.NewPage"/>, or both under
+/// <see cref="AdditionOverflowPolicy.GrowThenNewPage"/>), every font's
 /// <see cref="BmFontIncrementalSession.CurrentModel"/> reports the new page size and count;
 /// that add's <see cref="Output.GlyphAdditionResult"/> reports the change.</para>
 /// <para>The atlas does not own the sessions: dispose each one. A disposed session keeps its
@@ -67,12 +68,13 @@ public sealed class IncrementalAtlas
     /// <see cref="AdditionOverflowPolicy.Throw"/> (default) or <see cref="AdditionOverflowPolicy.NewPage"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException">A size is not positive or the rectangle is not inside the texture.</exception>
     /// <exception cref="ArgumentException"><paramref name="overflowPolicy"/> is
-    /// <see cref="AdditionOverflowPolicy.Grow"/>: the caller's rectangle cannot grow.</exception>
+    /// <see cref="AdditionOverflowPolicy.Grow"/> or <see cref="AdditionOverflowPolicy.GrowThenNewPage"/>:
+    /// the caller's rectangle cannot grow.</exception>
     public static IncrementalAtlas ForRegion(
         int textureWidth, int textureHeight, int x, int y, int width, int height,
         AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Throw)
     {
-        if (overflowPolicy == AdditionOverflowPolicy.Grow)
+        if (overflowPolicy is AdditionOverflowPolicy.Grow or AdditionOverflowPolicy.GrowThenNewPage)
             throw new ArgumentException(
                 "A region atlas cannot grow; use AdditionOverflowPolicy.Throw or NewPage.", nameof(overflowPolicy));
         if (width <= 0)

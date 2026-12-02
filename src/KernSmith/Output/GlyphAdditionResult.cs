@@ -28,7 +28,8 @@ public sealed class GlyphAdditionResult
     public IReadOnlyList<int> AlreadyPresent { get; }
 
     /// <summary>
-    /// True when <see cref="AdditionOverflowPolicy.Grow"/> enlarged the pages during this
+    /// True when <see cref="AdditionOverflowPolicy.Grow"/> or
+    /// <see cref="AdditionOverflowPolicy.GrowThenNewPage"/> enlarged the pages during this
     /// call. The caller must reallocate its texture(s) at the new
     /// <see cref="PageWidth"/> x <see cref="PageHeight"/> and copy old contents at (0,0).
     /// </summary>
