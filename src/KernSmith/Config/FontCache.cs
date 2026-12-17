@@ -16,13 +16,16 @@ public sealed class FontCache
         _cache.TryAdd(fullPath, File.ReadAllBytes(fullPath));
     }
 
-    /// <summary>Resolves a system font by family name and caches the font data.</summary>
+    /// <summary>
+    /// Resolves a font family's regular face by name and caches the font data: a font registered
+    /// with <see cref="BmFont.RegisterFont"/> first, then the system fonts, as
+    /// <see cref="BmFont.ResolveFont"/> resolves it.
+    /// </summary>
     public void LoadSystemFont(string fontFamily)
     {
         _cache.GetOrAdd(fontFamily, key =>
         {
-            var provider = BmFont.SystemFontProvider;
-            var result = provider.LoadFont(key)
+            var result = BmFont.ResolveFont(key)
                 ?? throw new FontParsingException($"System font '{key}' not found");
             return result.Data;
         });

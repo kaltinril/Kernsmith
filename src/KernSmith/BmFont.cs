@@ -17,7 +17,7 @@ public static class BmFont
 {
     private static readonly Lazy<DefaultSystemFontProvider> s_systemFontProvider = new();
 
-    /// <summary>Shared system font provider, used by FontCache.</summary>
+    /// <summary>Shared system font provider.</summary>
     internal static DefaultSystemFontProvider SystemFontProvider => s_systemFontProvider.Value;
 
     // Key: "FamilyName" or "FamilyName|Style" (lowercase)

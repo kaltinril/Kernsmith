@@ -124,10 +124,13 @@ Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 
 `BatchOptions.AtlasMode = BatchAtlasMode.Combined` packs every job into one shared atlas, returned in `BatchResult.SharedPages` and capped by `CombinedMaxTextureWidth`/`CombinedMaxTextureHeight` (default 4096). All jobs must use the same `TextureFormat`; channel packing is not supported. The default, `Separate`, gives each font its own atlas.
 
+A job's `SystemFont` is resolved by `FontCache.LoadSystemFont` to the family's regular face, registered fonts first, then system fonts.
+
 ## Font registration
 
 On platforms without system font access (e.g. Blazor WASM, containers), register raw font
-data so `GenerateFromSystem` can resolve it by family name. Registered fonts take priority
+data so `GenerateFromSystem`, `QueryAtlasSizeFromSystem` and `GenerateBatch` jobs that set
+`SystemFont` can resolve it by family name. Registered fonts take priority
 over system fonts, and are always drawn from their bytes: GDI and DirectWrite load a regular face
 by family name through the operating system only when it came from the installed fonts.
 

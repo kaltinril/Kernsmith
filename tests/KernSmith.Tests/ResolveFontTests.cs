@@ -438,6 +438,53 @@ public sealed class ResolveFontTests : IDisposable
         }
     }
 
+    // ---------------------------------------------------------------
+    // GenerateBatch resolves system-font jobs as GenerateFromSystem does
+    // ---------------------------------------------------------------
+
+    [Theory]
+    [InlineData(BatchAtlasMode.Separate)]
+    [InlineData(BatchAtlasMode.Combined)]
+    public void GenerateBatch_RegisteredFamilyJob_DrawsWhatGenerateFromSystemDraws(BatchAtlasMode mode)
+    {
+        BmFont.RegisterFont(UniqueFamily, UniqueFont());
+        FontGeneratorOptions Options() => new() { Size = 32, Characters = CharacterSet.FromChars("AVgo@") };
+        var expected = BmFont.GenerateFromSystem(UniqueFamily, Options());
+
+        var batch = BmFont.GenerateBatch(
+            [new BatchJob { SystemFont = UniqueFamily, Options = Options() }],
+            new BatchOptions { AtlasMode = mode });
+
+        batch.Results[0].Error.ShouldBeNull();
+        if (mode == BatchAtlasMode.Separate)
+        {
+            var actual = batch.Results[0].Result.ShouldNotBeNull();
+            actual.FntText.ShouldBe(expected.FntText);
+            actual.Pages[0].PixelData.ShouldBe(expected.Pages[0].PixelData);
+        }
+    }
+
+    [Fact]
+    public void FontCache_LoadSystemFont_TakesTheRegisteredFontFirst()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"kernsmith-resolve-{Guid.NewGuid():N}.ttf");
+        File.WriteAllBytes(path, UniqueFont());
+        try
+        {
+            BmFont.HintFontLocation(UniqueFamily, path); // the "installed" font it must not take
+            BmFont.RegisterFont(UniqueFamily, Regular);
+            var cache = new FontCache();
+
+            cache.LoadSystemFont(UniqueFamily);
+
+            cache.Get(UniqueFamily).ShouldBeSameAs(Regular);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static (int Width, int Height, int PageCount, int GlyphCount, float Efficiency) Size(AtlasSizeInfo info) =>
         (info.Width, info.Height, info.PageCount, info.GlyphCount, info.EstimatedEfficiency);
 

@@ -12,7 +12,10 @@ public sealed class BatchJob
     /// <summary>Path to a font file on disk.</summary>
     public string? FontPath { get; init; }
 
-    /// <summary>System font family name (e.g., "Arial").</summary>
+    /// <summary>
+    /// Font family name (e.g., "Arial"), resolved to its regular face: a font registered with
+    /// <see cref="BmFont.RegisterFont"/> first, then the system fonts.
+    /// </summary>
     public string? SystemFont { get; init; }
 
     /// <summary>Generation options for this job.</summary>
