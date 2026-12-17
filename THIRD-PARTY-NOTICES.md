@@ -55,12 +55,12 @@ component's upstream `LICENSE`/`COPYING` file. Nothing here is paraphrased.
 | StbImageSharp | 2.30.16 | Public Domain (`Unlicense`-equivalent) | NuGet (core) |
 | StbTrueTypeSharp | 1.26.13 | Public Domain (`Unlicense`-equivalent) | NuGet (StbTrueType backend) |
 | stb_truetype SDF (`StbTrueTypeSdfVendored.cs`) | n/a (source) | Public Domain / `MIT` | Source in StbTrueType backend |
-| TerraFX.Interop.Windows | 10.0.26100.6 | `MIT` | NuGet (DirectWrite backend) |
+| TerraFX.Interop.Windows | 10.0.28000 | `MIT` | NuGet (DirectWrite backend) |
 | MonoGame.Framework.DesktopGL | 3.8.6 | `Ms-PL` | NuGet + native runtime (KernSmith.Ui desktop app) |
 | SDL2 (bundled by MonoGame DesktopGL) | n/a (native) | `Zlib` | Native binary (UI) |
 | OpenAL Soft (bundled by MonoGame DesktopGL) | 1.24.3 | `LGPL-2.0-or-later` (GNU Library GPL v2) | Native binary (UI) |
-| Gum.MonoGame | 2026.10.1.1 | `MIT` | NuGet (KernSmith.Ui desktop app) |
-| Gum.Themes.Editor.MonoGame | 2026.10.1.1 | `MIT` | NuGet (KernSmith.Ui desktop app) |
+| Gum.MonoGame | 2026.12.2.1 | `MIT` | NuGet (KernSmith.Ui desktop app) |
+| Gum.Themes.Editor.MonoGame | 2026.12.2.1 | `MIT` | NuGet (KernSmith.Ui desktop app) |
 | NativeFileDialogNET | 2.0.2 | `Zlib` | NuGet (UI / CLI file dialogs) |
 | nativefiledialog-extended (native, underlying) | n/a (native) | `Zlib` | Native binary (UI / CLI) |
 
@@ -121,7 +121,7 @@ is identical across them and is reproduced once in
   Copyright (c) 2022 ryancheung
   ```
 
-### TerraFX.Interop.Windows 10.0.26100.6
+### TerraFX.Interop.Windows 10.0.28000
 - **Project URL:** https://github.com/terrafx/terrafx.interop.windows
 - **SPDX:** `MIT`
 - **Copyright (verbatim):**
@@ -130,7 +130,7 @@ is identical across them and is reproduced once in
   ```
 
 ### Gum packages
-Applies to **Gum.MonoGame 2026.10.1.1** and **Gum.Themes.Editor.MonoGame 2026.10.1.1**
+Applies to **Gum.MonoGame 2026.12.2.1** and **Gum.Themes.Editor.MonoGame 2026.12.2.1**
 (dependencies of the `KernSmith.Ui` desktop app).
 - **Project URL:** https://github.com/vchelaru/Gum
 - **SPDX:** `MIT`
