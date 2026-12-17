@@ -83,9 +83,22 @@ def detect_repo_root():
 
 
 def get_current_branch():
-    """Get the current git branch name."""
+    """Get the current git branch name, or the commit SHA on a detached HEAD.
+
+    A detached HEAD has no branch name, and the run must check the same commit
+    out again afterwards, so the SHA is the checkout target there.
+    """
     result = subprocess.run(
         ["git", "branch", "--show-current"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    branch = result.stdout.strip()
+    if branch:
+        return branch
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
         check=True,
