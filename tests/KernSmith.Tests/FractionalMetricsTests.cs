@@ -81,7 +81,7 @@ public sealed class FractionalMetricsTests
             f.LsbDelta.ShouldBeNull("unhinted: no delta");
         }
 
-        table.Count(f => f.Advance != MathF.Round(f.Advance)).ShouldBeGreaterThan(table.Count / 2, "most advances are fractional at this size");
+        table.Count(f => !f.Advance.Equals(MathF.Round(f.Advance))).ShouldBeGreaterThan(table.Count / 2, "most advances are fractional at this size");
 
         // Unhinted, the written xadvance is the fractional advance rounded.
         var chars = result.Model.Characters.ToDictionary(c => c.Id);

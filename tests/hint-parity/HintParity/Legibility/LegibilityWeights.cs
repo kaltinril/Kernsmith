@@ -79,7 +79,7 @@ internal static class LegibilityWeights
         }
 
         foreach (var (term, value) in weights)
-            if (value == 0)
+            if (value.Equals(0.0))
                 notes.Add($"{term}: not listed, weight 0");
 
         return (Normalise(weights), notes);
@@ -113,7 +113,7 @@ internal static class LegibilityWeights
         }
 
         foreach (var (term, value) in weights)
-            if (value == 0)
+            if (value.Equals(0.0))
                 notes.Add($"{term}: no feature maps to it, weight 0");
 
         return (Normalise(weights), notes);

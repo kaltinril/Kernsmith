@@ -117,13 +117,13 @@ public static class BmfcConfigWriter
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientTop={FormatColor(options.GradientStartR.Value, options.GradientStartG.GetValueOrDefault(), options.GradientStartB.GetValueOrDefault())}");
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientBottom={FormatColor(options.GradientEndR.Value, options.GradientEndG.GetValueOrDefault(), options.GradientEndB.GetValueOrDefault())}");
         }
-        if (options.GradientAngle != 90f)
+        if (!options.GradientAngle.Equals(90f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientAngle={options.GradientAngle.ToString(CultureInfo.InvariantCulture)}");
-        if (options.GradientMidpoint != 0.5f)
+        if (!options.GradientMidpoint.Equals(0.5f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientMidpoint={options.GradientMidpoint.ToString(CultureInfo.InvariantCulture)}");
-        if (options.GradientOffset != 0f)
+        if (!options.GradientOffset.Equals(0f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientOffset={options.GradientOffset.ToString(CultureInfo.InvariantCulture)}");
-        if (options.GradientScale != 1f)
+        if (!options.GradientScale.Equals(1f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gradientScale={options.GradientScale.ToString(CultureInfo.InvariantCulture)}");
         if (options.GradientCyclic)
             extensions.AppendLine("gradientCyclic=1");
@@ -143,13 +143,13 @@ public static class BmfcConfigWriter
             extensions.AppendLine("variantShadow=1");
         if (options.FillColorR != 255 || options.FillColorG != 255 || options.FillColorB != 255 || options.FillColorA != 255)
             extensions.AppendLine(CultureInfo.InvariantCulture, $"fillColor={options.FillColorR:X2}{options.FillColorG:X2}{options.FillColorB:X2}{options.FillColorA:X2}");
-        if (options.SdfSpread != 8f)
+        if (!options.SdfSpread.Equals(8f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"sdfSpread={options.SdfSpread.ToString(CultureInfo.InvariantCulture)}");
-        if (options.Gamma != 1.8f)
+        if (!options.Gamma.Equals(1.8f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"gamma={options.Gamma.ToString(CultureInfo.InvariantCulture)}");
-        if (options.AdvanceAdjustX != 0f)
+        if (!options.AdvanceAdjustX.Equals(0f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"advanceAdjustX={options.AdvanceAdjustX.ToString(CultureInfo.InvariantCulture)}");
-        if (options.AdvanceAdjustY != 0f)
+        if (!options.AdvanceAdjustY.Equals(0f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"advanceAdjustY={options.AdvanceAdjustY.ToString(CultureInfo.InvariantCulture)}");
         if (options.Outline > 0 && (options.OutlineR != 0 || options.OutlineG != 0 || options.OutlineB != 0))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"outlineColor={FormatColor(options.OutlineR, options.OutlineG, options.OutlineB)}");
@@ -181,7 +181,7 @@ public static class BmfcConfigWriter
             extensions.AppendLine(CultureInfo.InvariantCulture, $"lcdFilter={options.LcdFilter.ToString().ToLowerInvariant()}");
         if (options.LcdSubpixelOrder != LcdSubpixelOrder.Rgb)
             extensions.AppendLine(CultureInfo.InvariantCulture, $"lcdOrder={options.LcdSubpixelOrder.ToString().ToLowerInvariant()}");
-        if (options.ShadowOpacity != 1.0f)
+        if (!options.ShadowOpacity.Equals(1.0f))
             extensions.AppendLine(CultureInfo.InvariantCulture, $"shadowOpacity={options.ShadowOpacity.ToString(CultureInfo.InvariantCulture)}");
         if (options.HardShadow)
             extensions.AppendLine("hardShadow=1");

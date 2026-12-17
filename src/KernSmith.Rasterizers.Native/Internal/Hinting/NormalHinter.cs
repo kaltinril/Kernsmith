@@ -209,7 +209,7 @@ internal static class NormalHinter
         float crossing = after.XMin + shift;
         if (lsb >= 0f && crossing < 0f)
             shift -= crossing;
-        if (shift != 0f)
+        if (!shift.Equals(0f))
         {
             fitted = OutlineAxes.TranslateX(fitted, shift);
             after = new OutlineBounds(after.XMin + shift, after.YMin, after.XMax + shift, after.YMax);
@@ -245,7 +245,7 @@ internal static class NormalHinter
         float crossing = after.XMin + shift;
         if (lsb >= 0f && crossing < 0f)
             shift += crossing >= -tuning.OriginNudge ? -crossing : 1f;
-        if (shift != 0f)
+        if (!shift.Equals(0f))
         {
             fitted = OutlineAxes.TranslateX(fitted, shift);
             after = new OutlineBounds(after.XMin + shift, after.YMin, after.XMax + shift, after.YMax);

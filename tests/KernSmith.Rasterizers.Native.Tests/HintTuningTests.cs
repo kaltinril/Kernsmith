@@ -72,7 +72,7 @@ public class HintTuningTests
 
         var free = NormalHinter.Fit(TwoStems(), Advance, metrics, mono: false, HintTuning.Default);
         free.ShouldNotBeNull();
-        VerticalStems(free!.Value.Outline).ShouldContain(s => MathF.Floor(s.Left) == MathF.Floor(s.Right - 1e-3f), "the shipped tuning does snap the stems");
+        VerticalStems(free!.Value.Outline).ShouldContain(s => !float.IsNaN(s.Left) && MathF.Floor(s.Left).Equals(MathF.Floor(s.Right - 1e-3f)), "the shipped tuning does snap the stems");
     }
 
     [Fact]
