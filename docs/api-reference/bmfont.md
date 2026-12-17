@@ -128,7 +128,8 @@ Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 
 On platforms without system font access (e.g. Blazor WASM, containers), register raw font
 data so `GenerateFromSystem` can resolve it by family name. Registered fonts take priority
-over system fonts.
+over system fonts, and are always drawn from their bytes: GDI and DirectWrite load a regular face
+by family name through the operating system only when it came from the installed fonts.
 
 | Method | Description |
 |--------|-------------|

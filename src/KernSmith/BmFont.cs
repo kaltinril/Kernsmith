@@ -127,9 +127,10 @@ public static class BmFont
     /// using var session = BmFont.BeginIncremental(font.Data, options);
     /// </code>
     /// <para>The glyphs then match <c>GenerateFromSystem</c>'s. One backend difference: for a
-    /// regular face (no style found, no forced synthetic style) GDI and DirectWrite load the family
-    /// by name through the operating system in <c>GenerateFromSystem</c>, but from these bytes in a
-    /// session; for an installed font both draw the same glyphs. GDI cannot load a face other than
+    /// regular face of a system font (not a registered one; no style found, no forced synthetic
+    /// style) GDI and DirectWrite load the family by name through the operating system in
+    /// <c>GenerateFromSystem</c>, but from these bytes in a session; for an installed font both draw
+    /// the same glyphs. GDI cannot load a face other than
     /// the first of a font collection (.ttc) from bytes, so a nonzero
     /// <see cref="FontLoadResult.FaceIndex"/> needs another backend there.</para>
     /// <para><see cref="FontLoadResult.Data"/> can be the registered array itself or an array
@@ -864,7 +865,7 @@ public static class BmFont
         bool lookupBold = options.Bold && !options.ForceSyntheticBold;
         bool lookupItalic = options.Italic && !options.ForceSyntheticItalic;
 
-        var (fontResult, loadedStyledVariant) = ResolveFontCore(fontFamily, lookupBold, lookupItalic)
+        var (fontResult, loadedStyledVariant, registered) = ResolveFontCore(fontFamily, lookupBold, lookupItalic)
             ?? throw new FontParsingException($"System font '{fontFamily}' not found");
         var resolvedKey = FaceCache.SystemKey(fontFamily, lookupBold, lookupItalic);
 
@@ -882,8 +883,11 @@ public static class BmFont
             // When ForceSynthetic is set, also use LoadFont(data) with the regular face so
             // rasterizers apply synthetic styling on the regular font rather than GDI's font
             // mapper silently selecting the real bold/italic face via the system font path.
+            //
+            // A registered face is always loaded from its bytes: its family need not be
+            // installed, and by name GDI would draw an OS substitute and DirectWrite would throw.
             bool forceSynthetic = options.ForceSyntheticBold || options.ForceSyntheticItalic;
-            var sysFamily = (loadedStyledVariant || forceSynthetic) ? null : fontFamily;
+            var sysFamily = (loadedStyledVariant || forceSynthetic || registered) ? null : fontFamily;
             return GenerateCore(fontResult.Data, options, sourceFontFile: null, sourceFontName: fontFamily, systemFontFamily: sysFamily,
                 faceKey: FaceCache.Enabled ? resolvedKey : null);
         }
@@ -899,18 +903,19 @@ public static class BmFont
     /// then system fonts. A style lookup returns a registered family's regular face when that style
     /// is not registered, so "Bold Italic" falls back to the regular face before it tries "Bold" or
     /// "Italic"; <c>StyledVariant</c> is then still true (the bytes are loaded as data, not through a
-    /// rasterizer's own system-font path). Null when neither has the family.
+    /// rasterizer's own system-font path). <c>Registered</c> is true for a face from the registry,
+    /// which is likewise never loaded by family name. Null when neither has the family.
     /// </summary>
-    private static (FontLoadResult Font, bool StyledVariant)? ResolveFontCore(string fontFamily, bool lookupBold, bool lookupItalic)
+    private static (FontLoadResult Font, bool StyledVariant, bool Registered)? ResolveFontCore(string fontFamily, bool lookupBold, bool lookupItalic)
     {
         FontLoadResult? fontResult = null;
         bool loadedStyledVariant = false;
 
         // Opt-in FaceCache: a family resolved before skips the registry/OS lookup and the file read.
         var resolvedKey = FaceCache.SystemKey(fontFamily, lookupBold, lookupItalic);
-        var resolvedFromCache = FaceCache.TryGetResolved(resolvedKey, out var cachedFont, out var cachedStyled);
+        var resolvedFromCache = FaceCache.TryGetResolved(resolvedKey, out var cachedFont, out var cachedStyled, out var cachedRegistered);
         if (resolvedFromCache)
-            return (cachedFont, cachedStyled);
+            return (cachedFont, cachedStyled, cachedRegistered);
 
         // Check the font registry first (registered fonts take priority over system fonts).
         if (lookupBold && lookupItalic)
@@ -935,6 +940,7 @@ public static class BmFont
         }
 
         fontResult ??= LoadFromRegistry(fontFamily);
+        var registered = fontResult != null;
 
         // Fall back to system font provider if nothing was registered.
         if (fontResult == null)
@@ -965,8 +971,8 @@ public static class BmFont
                 return null;
         }
 
-        FaceCache.StoreResolved(resolvedKey, fontResult, loadedStyledVariant);
-        return (fontResult, loadedStyledVariant);
+        FaceCache.StoreResolved(resolvedKey, fontResult, loadedStyledVariant, registered);
+        return (fontResult, loadedStyledVariant, registered);
     }
 
     /// <summary>Generates a BMFont from a system-installed font at the given size.</summary>

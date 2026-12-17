@@ -308,6 +308,117 @@ public sealed class ResolveFontTests : IDisposable
         generated.Model.Info.Face.ShouldBe(UniqueFamily);
     }
 
+    // ---------------------------------------------------------------
+    // A registered face is drawn from its bytes, never looked up by name
+    // ---------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GenerateFromSystem_RegisteredRegularFace_LoadsItsBytesNotTheFamilyName(bool faceCache)
+    {
+        // The family is not installed: a backend that loads system fonts by name would get an OS
+        // substitute (GDI) or fail (DirectWrite). The second call reads the cached resolution.
+        BmFont.RegisterFont(UniqueFamily, UniqueFont());
+        FaceCache.Enabled = faceCache;
+
+        for (var call = 0; call < 2; call++)
+        {
+            var spy = new LoadSpyRasterizer();
+            BmFont.GenerateFromSystem(UniqueFamily, new FontGeneratorOptions { Size = 20, Rasterizer = spy, Characters = CharacterSet.FromChars("A") });
+            spy.Loads.ShouldBe(["bytes"], $"call {call + 1}");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GenerateFromSystem_SystemRegularFace_StillLoadsByFamilyName(bool faceCache)
+    {
+        // A hinted file stands in for an installed font: the system provider found it.
+        var path = Path.Combine(Path.GetTempPath(), $"kernsmith-resolve-{Guid.NewGuid():N}.ttf");
+        File.WriteAllBytes(path, UniqueFont());
+        try
+        {
+            BmFont.HintFontLocation(UniqueFamily, path);
+            FaceCache.Enabled = faceCache;
+
+            for (var call = 0; call < 2; call++)
+            {
+                var spy = new LoadSpyRasterizer();
+                BmFont.GenerateFromSystem(UniqueFamily, new FontGeneratorOptions { Size = 20, Rasterizer = spy, Characters = CharacterSet.FromChars("A") });
+                spy.Loads.ShouldBe([$"system:{UniqueFamily}"], $"call {call + 1}");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(RasterizerBackend.Gdi, false)]
+    [InlineData(RasterizerBackend.Gdi, true)]
+    [InlineData(RasterizerBackend.DirectWrite, false)]
+    [InlineData(RasterizerBackend.DirectWrite, true)]
+    public void GenerateFromSystem_RegisteredRegularFace_DrawsWhatGenerateFromItsBytesDraws(RasterizerBackend backend, bool faceCache)
+    {
+        Assert.SkipUnless(RasterizerFactory.IsRegistered(backend), $"{backend} is not available in this build.");
+
+        var font = UniqueFont();
+        BmFont.RegisterFont(UniqueFamily, font);
+        FontGeneratorOptions Options() => new() { Size = 32, Backend = backend, Characters = CharacterSet.FromChars("AVgo@") };
+        var expected = BmFont.Generate(font, Options());
+
+        FaceCache.Enabled = faceCache;
+        var first = BmFont.GenerateFromSystem(UniqueFamily, Options());
+        var second = BmFont.GenerateFromSystem(UniqueFamily, Options());
+
+        Glyphs(first).ShouldBe(Glyphs(expected));
+        Glyphs(second).ShouldBe(Glyphs(expected));
+    }
+
+    /// <summary>Claims system-font support, records how the face was loaded, and draws 8x8 blocks.</summary>
+    private sealed class LoadSpyRasterizer : IRasterizer
+    {
+        public List<string> Loads { get; } = [];
+
+        public IRasterizerCapabilities Capabilities { get; } = new Caps();
+
+        public void LoadFont(ReadOnlyMemory<byte> fontData, int faceIndex = 0) => Loads.Add("bytes");
+
+        public void LoadSystemFont(string familyName) => Loads.Add($"system:{familyName}");
+
+        public RasterizedGlyph? RasterizeGlyph(int codepoint, RasterOptions options) => new()
+        {
+            Codepoint = codepoint,
+            GlyphIndex = codepoint,
+            BitmapData = Enumerable.Repeat((byte)255, 8 * 8).ToArray(),
+            Width = 8,
+            Height = 8,
+            Pitch = 8,
+            Metrics = new KernSmith.Font.Models.GlyphMetrics(0, 8, 10, 8, 8),
+            Format = PixelFormat.Grayscale8,
+        };
+
+        public IReadOnlyList<RasterizedGlyph> RasterizeAll(IEnumerable<int> codepoints, RasterOptions options) =>
+            codepoints.Select(c => RasterizeGlyph(c, options)!).ToList();
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Caps : IRasterizerCapabilities
+        {
+            public bool SupportsColorFonts => false;
+            public bool SupportsVariableFonts => false;
+            public bool SupportsSdf => false;
+            public bool SupportsOutlineStroke => false;
+            public bool SupportsSystemFonts => true;
+            public IReadOnlyList<AntiAliasMode> SupportedAntiAliasModes { get; } = [AntiAliasMode.Grayscale];
+        }
+    }
+
     private static string[] Glyphs(IEnumerable<AddedGlyph> added) =>
         [.. added.OrderBy(g => g.Codepoint).Select(g => Describe(g.Char, g.RawPixels, g.Pitch, 0, 0, g.RawFormat))];
 

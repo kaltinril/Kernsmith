@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `BmFont.GenerateFromSystem` draws a registered font's regular face from its registered bytes on GDI and DirectWrite. It passed the family name to the backend's system-font path instead, so a registered family that is not installed rendered as an OS substitute on GDI (with the registered face's name in the `.fnt`) and threw on DirectWrite. Installed fonts still load by name.
 - Documentation: the root and NuGet READMEs and the package description cover `AdditionOverflowPolicy.GrowThenNewPage` and the combined batch atlas, and the NuGet README covers incremental addition; the desktop app README lists Recent Fonts, the Keyboard Shortcuts and About dialogs, View > Reset Layout, preview zoom and UI scaling; the API reference namespace table lists the incremental types. In `reference/`, REF-11 describes Native as a working WASM rasterizer and the FreeType plugin split as done, REF-09 covers Native's `ItalicAngle` and `OutlineMode.Vector`, REF-09 states that FreeType's `FT_Stroker` path is not wired up, and REF-12 states that DirectWrite's color and variable-font methods throw.
 
 ## [0.31.0] - 2026-12-02

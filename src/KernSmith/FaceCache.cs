@@ -42,7 +42,7 @@ public static class FaceCache
     private static readonly object s_lock = new();
     private static readonly Dictionary<string, List<Entry>> s_idle = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, FontLoadResult> s_files = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, (FontLoadResult Font, bool StyledVariant)> s_resolved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, (FontLoadResult Font, bool StyledVariant, bool Registered)> s_resolved = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, byte[]> s_keyedBytes = new(StringComparer.Ordinal);
     private static int s_generation;
     private static volatile bool s_enabled;
@@ -156,24 +156,30 @@ public static class FaceCache
         return data;
     }
 
-    internal static bool TryGetResolved(string key, out FontLoadResult font, out bool styledVariant)
+    /// <summary>
+    /// A cached family resolution. <paramref name="registered"/> keeps a registered face from being
+    /// loaded by family name through a backend's system-font path on a later hit.
+    /// </summary>
+    internal static bool TryGetResolved(string key, out FontLoadResult font, out bool styledVariant, out bool registered)
     {
         if (s_enabled && s_resolved.TryGetValue(key, out var hit))
         {
             font = hit.Font;
             styledVariant = hit.StyledVariant;
+            registered = hit.Registered;
             return true;
         }
 
         font = null!;
         styledVariant = false;
+        registered = false;
         return false;
     }
 
-    internal static void StoreResolved(string key, FontLoadResult font, bool styledVariant)
+    internal static void StoreResolved(string key, FontLoadResult font, bool styledVariant, bool registered)
     {
         if (s_enabled)
-            s_resolved[key] = (font, styledVariant);
+            s_resolved[key] = (font, styledVariant, registered);
     }
 
     /// <summary>A parsed face with its loaded rasterizer, leased to one generation at a time.</summary>
