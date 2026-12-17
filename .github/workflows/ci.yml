@@ -173,6 +173,25 @@ jobs:
             exit 1
           fi
           echo "No vulnerable packages found"
+      # Projects outside KernSmith.sln that pin their own package versions (their own
+      # Directory.Packages.props turns central management off) are audited by restore instead:
+      # NU1901-NU1904 (any advisory severity, direct or transitive) fail it. RunAOTCompilation=false
+      # lets the Blazor sample restore without the wasm-tools workload; AOT adds workload packs,
+      # not NuGet packages, so the audited graph is the same.
+      - name: Scan non-solution projects for vulnerable NuGet packages
+        run: |
+          status=0
+          for p in samples/KernSmith.Samples.BlazorWasm/KernSmith.Samples.BlazorWasm.csproj \
+                   tests/bmfont-compare/GenerateAll/GenerateAll.csproj \
+                   tests/bmfont-compare/CompareGlyphs/CompareGlyphs.csproj; do
+            dotnet restore "$p" -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low \
+              -p:RunAOTCompilation=false -warnaserror:NU1901,NU1902,NU1903,NU1904 || status=1
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Vulnerable NuGet packages detected outside KernSmith.sln"
+            exit 1
+          fi
+          echo "No vulnerable packages found"
       - name: Verify release version is cleanly parseable
         run: |
           # Mirror the version extraction used by publish.yml's validate job so a
