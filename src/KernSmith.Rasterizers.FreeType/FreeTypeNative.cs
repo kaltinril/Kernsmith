@@ -46,6 +46,18 @@ internal static unsafe class FreeTypeNative
     /// </summary>
     public const int FT_LOAD_NO_BITMAP = 1 << 3;
 
+    /// <summary>
+    /// FT_STYLE_FLAG_ITALIC (1 &lt;&lt; 0) in <c>FT_FaceRec.style_flags</c>: the face is italic or
+    /// oblique (OS/2 fsSelection bit 0 or 9, or <c>head.macStyle</c> bit 1 without an OS/2 table).
+    /// </summary>
+    public const int FT_STYLE_FLAG_ITALIC = 1 << 0;
+
+    /// <summary>
+    /// FT_STYLE_FLAG_BOLD (1 &lt;&lt; 1) in <c>FT_FaceRec.style_flags</c>: the face is bold
+    /// (OS/2 fsSelection bit 5, or <c>head.macStyle</c> bit 0 without an OS/2 table).
+    /// </summary>
+    public const int FT_STYLE_FLAG_BOLD = 1 << 1;
+
     // FT_Stroker line cap and line join constants.
     public const int FT_STROKER_LINECAP_ROUND = 1;
     public const int FT_STROKER_LINEJOIN_ROUND = 1;

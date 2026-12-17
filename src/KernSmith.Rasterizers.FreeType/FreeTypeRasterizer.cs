@@ -116,6 +116,21 @@ public sealed class FreeTypeRasterizer : IRasterizer
             || (options.HintLevel == HintLevel.Default && options.AntiAlias == AntiAliasMode.Light));
 
     /// <summary>
+    /// True when the glyph gets synthetic bold: bold was asked for and the face is not already
+    /// bold (<c>FT_STYLE_FLAG_BOLD</c>), unless <see cref="RasterOptions.ForceSyntheticBold"/>.
+    /// This matches GDI: requesting bold on an already-bold face adds no emboldening.
+    /// </summary>
+    private unsafe bool SyntheticBold(RasterOptions options) =>
+        options.Bold && (options.ForceSyntheticBold || (_face->style_flags & FreeTypeNative.FT_STYLE_FLAG_BOLD) == 0);
+
+    /// <summary>
+    /// True when the glyph gets synthetic italic: italic was asked for and the face is not
+    /// already italic (<c>FT_STYLE_FLAG_ITALIC</c>), unless <see cref="RasterOptions.ForceSyntheticItalic"/>.
+    /// </summary>
+    private unsafe bool SyntheticItalic(RasterOptions options) =>
+        options.Italic && (options.ForceSyntheticItalic || (_face->style_flags & FreeTypeNative.FT_STYLE_FLAG_ITALIC) == 0);
+
+    /// <summary>
     /// Selects a color palette by index for CPAL-based color fonts.
     /// Must be called after <see cref="LoadFont"/> and before rasterization.
     /// </summary>
@@ -430,16 +445,12 @@ public sealed class FreeTypeRasterizer : IRasterizer
 
         var slot = _face->glyph;
 
-        // Apply synthetic bold only if the font isn't already bold.
-        // This matches GDI behavior: requesting bold on an already-bold face
-        // doesn't apply additional emboldening.
-        if (options.Bold && (_face->style_flags & 0x01) == 0)
+        if (SyntheticBold(options))
         {
             EmboldenGlyph(slot, _face);
         }
 
-        // Apply synthetic italic only if the font isn't already italic.
-        if (options.Italic && (_face->style_flags & 0x02) == 0)
+        if (SyntheticItalic(options))
         {
             FT.FT_GlyphSlot_Oblique(slot);
         }
@@ -471,8 +482,8 @@ public sealed class FreeTypeRasterizer : IRasterizer
         if (!options.ColorFont)
             return null;
 
-        var syntheticBold = options.Bold && (_face->style_flags & 0x01) == 0;
-        var syntheticItalic = options.Italic && (_face->style_flags & 0x02) == 0;
+        var syntheticBold = SyntheticBold(options);
+        var syntheticItalic = SyntheticItalic(options);
         var bilevel = options.AntiAlias == AntiAliasMode.None && !options.Sdf;
         if (!syntheticBold && !syntheticItalic && !bilevel)
             return null;
@@ -626,9 +637,9 @@ public sealed class FreeTypeRasterizer : IRasterizer
             return new FractionalGlyphMetrics(hintedAdvance / 64f, hintedBearing / 64f);
 
         var slot = _face->glyph;
-        if (options.Bold && (_face->style_flags & 0x01) == 0)
+        if (SyntheticBold(options))
             EmboldenGlyph(slot, _face);
-        if (options.Italic && (_face->style_flags & 0x02) == 0)
+        if (SyntheticItalic(options))
             FT.FT_GlyphSlot_Oblique(slot);
 
         long advance = (long)slot->metrics.horiAdvance;
@@ -666,11 +677,11 @@ public sealed class FreeTypeRasterizer : IRasterizer
 
         var slot = _face->glyph;
 
-        if (options.Bold && (_face->style_flags & 0x01) == 0)
+        if (SyntheticBold(options))
         {
             EmboldenGlyph(slot, _face);
         }
-        if (options.Italic && (_face->style_flags & 0x02) == 0)
+        if (SyntheticItalic(options))
         {
             FT.FT_GlyphSlot_Oblique(slot);
         }

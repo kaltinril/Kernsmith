@@ -283,10 +283,8 @@ public sealed class ResolveFontTests : IDisposable
         var isRealFaceAsIs = registered != Registered.RegularOnly && !forceBold;
         if (isRealFaceAsIs)
             Glyphs(added).ShouldBe(plain, "a real styled face was styled again");
-        else if (!(backend == RasterizerBackend.FreeType && registered == Registered.RegularAndItalic))
+        else
             Glyphs(added).ShouldNotBe(plain, "no synthetic style was applied");
-        // FreeTypeRasterizer tests FT_STYLE_FLAG_ITALIC (0x01) before synthetic bold, so it draws
-        // none on an italic face, in GenerateFromSystem as in the session.
     }
 
     [Fact]
