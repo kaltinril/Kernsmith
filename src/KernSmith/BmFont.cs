@@ -97,6 +97,57 @@ public static class BmFont
     }
 
     /// <summary>
+    /// Resolves a font family and style to its font bytes and face index the way
+    /// <see cref="GenerateFromSystem(string, FontGeneratorOptions?)"/> does: fonts registered with
+    /// <see cref="RegisterFont"/> first, then system fonts. Use it to feed a family name to an API
+    /// that takes font bytes, such as
+    /// <see cref="BeginIncremental(byte[], FontGeneratorOptions?, AdditionOverflowPolicy, IncrementalAtlas?)"/>
+    /// or <see cref="ResumeIncremental(byte[], FontGeneratorOptions, BmFontModel, AdditionOverflowPolicy)"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Order.</b> A registered family gives the registered face of the requested style
+    /// ("Bold Italic", "Bold" or "Italic"), else its regular registered face; a bold and italic
+    /// request with neither of those registered tries "Bold", then "Italic". When none of these
+    /// is registered, the system fonts are tried in the order "Bold Italic", "Bold", "Italic",
+    /// regular. A regular face returned for a styled request gets the style synthetically when
+    /// generated.</para>
+    /// <para><b>Using the result.</b> Set <see cref="FontGeneratorOptions.FaceIndex"/> to
+    /// <see cref="FontLoadResult.FaceIndex"/>, and keep <see cref="FontGeneratorOptions.Bold"/> and
+    /// <see cref="FontGeneratorOptions.Italic"/> as you would for <c>GenerateFromSystem</c>: a face
+    /// that is itself bold or italic is not styled again, and a regular face is styled
+    /// synthetically. Pass <paramref name="bold"/> as <c>options.Bold &amp;&amp; !options.ForceSyntheticBold</c>
+    /// (and <paramref name="italic"/> likewise), so a forced synthetic style is drawn on the regular
+    /// face, as <c>GenerateFromSystem</c> draws it:</para>
+    /// <code>
+    /// var font = BmFont.ResolveFont("Arial",
+    ///     bold: options.Bold &amp;&amp; !options.ForceSyntheticBold,
+    ///     italic: options.Italic &amp;&amp; !options.ForceSyntheticItalic)
+    ///     ?? throw new FontParsingException("Arial not found");
+    /// options.FaceIndex = font.FaceIndex;
+    /// using var session = BmFont.BeginIncremental(font.Data, options);
+    /// </code>
+    /// <para>The glyphs then match <c>GenerateFromSystem</c>'s. One backend difference: for a
+    /// regular face (no style found, no forced synthetic style) GDI and DirectWrite load the family
+    /// by name through the operating system in <c>GenerateFromSystem</c>, but from these bytes in a
+    /// session; for an installed font both draw the same glyphs. GDI cannot load a face other than
+    /// the first of a font collection (.ttc) from bytes, so a nonzero
+    /// <see cref="FontLoadResult.FaceIndex"/> needs another backend there.</para>
+    /// <para><see cref="FontLoadResult.Data"/> can be the registered array itself or an array
+    /// <see cref="FaceCache"/> keeps, not a copy: do not modify it. With <see cref="FaceCache.Enabled"/> the
+    /// resolution is cached per family and style, shared with <c>GenerateFromSystem</c>.</para>
+    /// </remarks>
+    /// <param name="familyName">Font family name, like "Arial" (case-insensitive).</param>
+    /// <param name="bold">Look for a bold face.</param>
+    /// <param name="italic">Look for an italic face.</param>
+    /// <returns>The font bytes and face index, or null when neither the registered fonts nor the
+    /// system fonts have the family.</returns>
+    public static FontLoadResult? ResolveFont(string familyName, bool bold = false, bool italic = false)
+    {
+        ArgumentNullException.ThrowIfNull(familyName);
+        return ResolveFontCore(familyName, bold, italic)?.Font;
+    }
+
+    /// <summary>
     /// Attempts to load a font from the registry.
     /// </summary>
     private static FontLoadResult? LoadFromRegistry(string familyName, string? styleName = null)
@@ -813,6 +864,45 @@ public static class BmFont
         bool lookupBold = options.Bold && !options.ForceSyntheticBold;
         bool lookupItalic = options.Italic && !options.ForceSyntheticItalic;
 
+        var (fontResult, loadedStyledVariant) = ResolveFontCore(fontFamily, lookupBold, lookupItalic)
+            ?? throw new FontParsingException($"System font '{fontFamily}' not found");
+        var resolvedKey = FaceCache.SystemKey(fontFamily, lookupBold, lookupItalic);
+
+        var originalFaceIndex = options.FaceIndex;
+        try
+        {
+            options.FaceIndex = fontResult.FaceIndex;
+
+            // When a styled variant was found (e.g., Georgia Bold), use LoadFont(data) so the
+            // rasterizer gets the actual bold font bytes. Don't clear options.Bold/Italic --
+            // rasterizers need them (GDI uses them in LOGFONTW to select the correct face,
+            // FreeType checks style_flags to avoid double-applying, DirectWrite ignores
+            // redundant simulations on already-styled faces).
+            //
+            // When ForceSynthetic is set, also use LoadFont(data) with the regular face so
+            // rasterizers apply synthetic styling on the regular font rather than GDI's font
+            // mapper silently selecting the real bold/italic face via the system font path.
+            bool forceSynthetic = options.ForceSyntheticBold || options.ForceSyntheticItalic;
+            var sysFamily = (loadedStyledVariant || forceSynthetic) ? null : fontFamily;
+            return GenerateCore(fontResult.Data, options, sourceFontFile: null, sourceFontName: fontFamily, systemFontFamily: sysFamily,
+                faceKey: FaceCache.Enabled ? resolvedKey : null);
+        }
+        finally
+        {
+            options.FaceIndex = originalFaceIndex;
+        }
+    }
+
+    /// <summary>
+    /// Resolves a family and style to font bytes for <see cref="GenerateFromSystem(string, FontGeneratorOptions?)"/>
+    /// and <see cref="ResolveFont"/>, which must never resolve differently. Registered fonts first,
+    /// then system fonts. A style lookup returns a registered family's regular face when that style
+    /// is not registered, so "Bold Italic" falls back to the regular face before it tries "Bold" or
+    /// "Italic"; <c>StyledVariant</c> is then still true (the bytes are loaded as data, not through a
+    /// rasterizer's own system-font path). Null when neither has the family.
+    /// </summary>
+    private static (FontLoadResult Font, bool StyledVariant)? ResolveFontCore(string fontFamily, bool lookupBold, bool lookupItalic)
+    {
         FontLoadResult? fontResult = null;
         bool loadedStyledVariant = false;
 
@@ -820,13 +910,10 @@ public static class BmFont
         var resolvedKey = FaceCache.SystemKey(fontFamily, lookupBold, lookupItalic);
         var resolvedFromCache = FaceCache.TryGetResolved(resolvedKey, out var cachedFont, out var cachedStyled);
         if (resolvedFromCache)
-        {
-            fontResult = cachedFont;
-            loadedStyledVariant = cachedStyled;
-        }
+            return (cachedFont, cachedStyled);
 
         // Check the font registry first (registered fonts take priority over system fonts).
-        if (!resolvedFromCache && lookupBold && lookupItalic)
+        if (lookupBold && lookupItalic)
         {
             fontResult = LoadFromRegistry(fontFamily, "Bold Italic");
             if (fontResult != null)
@@ -873,36 +960,13 @@ public static class BmFont
                     loadedStyledVariant = true;
             }
 
-            fontResult ??= s_systemFontProvider.Value.LoadFont(fontFamily)
-                ?? throw new FontParsingException($"System font '{fontFamily}' not found");
+            fontResult ??= s_systemFontProvider.Value.LoadFont(fontFamily);
+            if (fontResult == null)
+                return null;
         }
 
-        if (!resolvedFromCache)
-            FaceCache.StoreResolved(resolvedKey, fontResult, loadedStyledVariant);
-
-        var originalFaceIndex = options.FaceIndex;
-        try
-        {
-            options.FaceIndex = fontResult.FaceIndex;
-
-            // When a styled variant was found (e.g., Georgia Bold), use LoadFont(data) so the
-            // rasterizer gets the actual bold font bytes. Don't clear options.Bold/Italic --
-            // rasterizers need them (GDI uses them in LOGFONTW to select the correct face,
-            // FreeType checks style_flags to avoid double-applying, DirectWrite ignores
-            // redundant simulations on already-styled faces).
-            //
-            // When ForceSynthetic is set, also use LoadFont(data) with the regular face so
-            // rasterizers apply synthetic styling on the regular font rather than GDI's font
-            // mapper silently selecting the real bold/italic face via the system font path.
-            bool forceSynthetic = options.ForceSyntheticBold || options.ForceSyntheticItalic;
-            var sysFamily = (loadedStyledVariant || forceSynthetic) ? null : fontFamily;
-            return GenerateCore(fontResult.Data, options, sourceFontFile: null, sourceFontName: fontFamily, systemFontFamily: sysFamily,
-                faceKey: FaceCache.Enabled ? resolvedKey : null);
-        }
-        finally
-        {
-            options.FaceIndex = originalFaceIndex;
-        }
+        FaceCache.StoreResolved(resolvedKey, fontResult, loadedStyledVariant);
+        return (fontResult, loadedStyledVariant);
     }
 
     /// <summary>Generates a BMFont from a system-installed font at the given size.</summary>

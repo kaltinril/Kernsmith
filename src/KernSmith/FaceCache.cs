@@ -24,7 +24,7 @@ namespace KernSmith;
 /// face is kept per font and style, per rasterizer backend and per character set.</para>
 /// <para><b>What is cached:</b> <see cref="BmFont.Generate(string, FontGeneratorOptions?)"/> and
 /// <see cref="BmFont.GenerateFromSystem(string, FontGeneratorOptions?)"/> (including the bold and
-/// italic lookups) and <see cref="BmFont.Generate(byte[], FontGeneratorOptions?, string)"/>, where the
+/// italic lookups, which <see cref="BmFont.ResolveFont"/> shares) and <see cref="BmFont.Generate(byte[], FontGeneratorOptions?, string)"/>, where the
 /// caller supplies the key (the same key must always mean the same bytes; a hit does not read the
 /// array; only <see cref="Clear"/> or <c>Enabled = false</c> drops a keyed entry, since a key is not a
 /// family name; the font's bytes are kept per key, so <see cref="Contains"/> can tell a caller to pass

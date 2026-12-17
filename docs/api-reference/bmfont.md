@@ -30,7 +30,7 @@ from the same face. Output is identical on or off.
 | `FaceCache.Contains(key)` | True when the cache holds the font for a `Generate(byte[], options, faceCacheKey)` key; pass `null` bytes then to skip reading the file (null with nothing cached throws `InvalidOperationException`). |
 | `FaceCache.Clear()` | Drops everything cached. `RegisterFont`, `UnregisterFont`, `ClearRegisteredFonts` and `HintFontLocation` drop the affected family. |
 
-It covers `Generate(path)`, `GenerateFromSystem` and the keyed `Generate(byte[], options, faceCacheKey)`,
+It covers `Generate(path)`, `GenerateFromSystem` (and `ResolveFont`, which shares its font lookup) and the keyed `Generate(byte[], options, faceCacheKey)`,
 where the same key must always mean the same bytes (a hit does not read the array; only `Clear()` or
 disabling the cache drops a keyed entry). `Generate(byte[])` without a key, variation axes, color
 palettes, a custom rasterizer or reader, and incremental sessions are never cached. Each cached face
@@ -135,6 +135,7 @@ over system fonts.
 | `RegisterFont(string familyName, byte[] fontData, string? style = null, int faceIndex = 0)` | Register raw font bytes under a family name (and optional style such as `"Bold"`). |
 | `UnregisterFont(string familyName, string? style = null)` | Remove a previously registered font. Returns `true` if one was removed. |
 | `ClearRegisteredFonts()` | Remove all registered fonts. |
+| `ResolveFont(string familyName, bool bold = false, bool italic = false)` | The `FontLoadResult` (bytes and face index) `GenerateFromSystem` would use for that family and style, registered fonts first, or `null` when neither the registry nor the system has it. For byte-taking APIs such as `BeginIncremental`; see [Starting from a family name](../core/incremental-glyph-addition.md#starting-from-a-family-name). |
 
 ```csharp
 BmFont.RegisterFont("MyFont", fontBytes);

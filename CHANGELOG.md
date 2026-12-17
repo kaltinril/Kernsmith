@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `BmFont.ResolveFont(familyName, bold, italic)` returns the font bytes and face index for a family name in the same order as `GenerateFromSystem` (registered fonts, then system fonts), or null when neither has it, so a family name can be passed to `BeginIncremental`, `ResumeIncremental` or any other API that takes font bytes (issue #374). `GenerateFromSystem` resolves through the same code, so the two cannot disagree.
+- `BmFontIncrementalSession.GetFntText()` returns the session's `.fnt` text, as `BmFontResult.FntText` does for a full generation (issue #375).
+
 ### Fixed
 
 - Documentation: the root and NuGet READMEs and the package description cover `AdditionOverflowPolicy.GrowThenNewPage` and the combined batch atlas, and the NuGet README covers incremental addition; the desktop app README lists Recent Fonts, the Keyboard Shortcuts and About dialogs, View > Reset Layout, preview zoom and UI scaling; the API reference namespace table lists the incremental types. In `reference/`, REF-11 describes Native as a working WASM rasterizer and the FreeType plugin split as done, REF-09 covers Native's `ItalicAngle` and `OutlineMode.Vector`, REF-09 states that FreeType's `FT_Stroker` path is not wired up, and REF-12 states that DirectWrite's color and variable-font methods throw.

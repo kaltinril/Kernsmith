@@ -561,6 +561,28 @@ public sealed class BmFontIncrementalSession : IDisposable
         return new TextFormatter().FormatText(variantModel);
     }
 
+    /// <summary>
+    /// Returns the BMFont descriptor in text format for everything added so far, as
+    /// <see cref="BmFontResult.FntText"/> does for a full generation (the text of
+    /// <see cref="CurrentModel"/>).
+    /// </summary>
+    /// <remarks>
+    /// After one <see cref="AddGlyphs(string)"/> it has the lines of a
+    /// <see cref="BmFont.Generate(byte[], FontGeneratorOptions?)"/> of the same characters, but the
+    /// char, kerning and kernsmithchar lines are in the order the glyphs were placed, not by
+    /// codepoint. Glyphs added later are placed in the space left, so their positions and the page
+    /// size differ from a full generation's. <c>info face</c> is the font's own family name, as in a
+    /// full generation (not the name it was registered or resolved under); a resumed session keeps
+    /// the existing model's info line and page file names. The page file names are the session's
+    /// default <c>{FamilyName}_{index}</c> plus the texture extension: KernSmith writes no page
+    /// files for a session, so rename them to the files you save, and in a shared
+    /// <see cref="IncrementalAtlas"/> each font names the shared pages after its own family. A
+    /// session begun empty has no pages or chars before its first add, and <c>lineHeight</c> and
+    /// <c>base</c> are 0 until then.
+    /// </remarks>
+    /// <returns>The <c>.fnt</c> text.</returns>
+    public string GetFntText() => new TextFormatter().FormatText(CurrentModel);
+
     /// <inheritdoc />
     public void Dispose()
     {
