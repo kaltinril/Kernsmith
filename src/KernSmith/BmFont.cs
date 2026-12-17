@@ -1014,7 +1014,11 @@ public static class BmFont
     }
 
     /// <summary>Queries the estimated atlas size from a system-installed font, without building an atlas.</summary>
-    /// <remarks>Reads each glyph's metrics instead of building an atlas, but a metrics call can
+    /// <remarks>The family is resolved as <see cref="GenerateFromSystem(string, FontGeneratorOptions?)"/>
+    /// resolves it (see <see cref="ResolveFont"/>): registered fonts first, and the bold or italic
+    /// face that <see cref="FontGeneratorOptions.Bold"/> and <see cref="FontGeneratorOptions.Italic"/>
+    /// select. <see cref="FontGeneratorOptions.FaceIndex"/> is left as the caller set it.
+    /// Reads each glyph's metrics instead of building an atlas, but a metrics call can
     /// still render: FreeType renders each outline glyph for <see cref="AntiAliasMode.None"/>,
     /// <see cref="AntiAliasMode.Lcd"/> and <see cref="FontGeneratorOptions.ColorFont"/>, and Native
     /// and StbTrueType render for <see cref="AntiAliasMode.None"/>.</remarks>
@@ -1024,11 +1028,25 @@ public static class BmFont
     public static AtlasSizeInfo QueryAtlasSizeFromSystem(string fontFamily, FontGeneratorOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(fontFamily);
-        var fontResult = s_systemFontProvider.Value.LoadFont(fontFamily)
-            ?? throw new FontParsingException($"System font '{fontFamily}' not found");
         options ??= new FontGeneratorOptions();
-        options.FaceIndex = fontResult.FaceIndex;
-        return QueryAtlasSizeCore(fontResult.Data, options);
+
+        // Resolves the face GenerateFromSystem draws: registered fonts first, a styled face
+        // unless the style is forced synthetic.
+        var (fontResult, _, _) = ResolveFontCore(fontFamily,
+                options.Bold && !options.ForceSyntheticBold,
+                options.Italic && !options.ForceSyntheticItalic)
+            ?? throw new FontParsingException($"System font '{fontFamily}' not found");
+
+        var originalFaceIndex = options.FaceIndex;
+        try
+        {
+            options.FaceIndex = fontResult.FaceIndex;
+            return QueryAtlasSizeCore(fontResult.Data, options);
+        }
+        finally
+        {
+            options.FaceIndex = originalFaceIndex;
+        }
     }
 
     /// <summary>Reads font metadata from raw font file bytes without generating a bitmap font.</summary>

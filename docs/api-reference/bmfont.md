@@ -105,7 +105,7 @@ These estimate the atlas dimensions and page count from each glyph's metrics, wi
 |--------|-------------|
 | `QueryAtlasSize(byte[] fontData, FontGeneratorOptions? options = null)` | Estimate from raw bytes. |
 | `QueryAtlasSize(string fontPath, FontGeneratorOptions? options = null)` | Estimate from a file. |
-| `QueryAtlasSizeFromSystem(string fontFamily, FontGeneratorOptions? options = null)` | Estimate from a system font. |
+| `QueryAtlasSizeFromSystem(string fontFamily, FontGeneratorOptions? options = null)` | Estimate from a family name, resolved as `GenerateFromSystem` resolves it (registered fonts first, the styled face `Bold`/`Italic` select). |
 
 Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 `EstimatedEfficiency`).

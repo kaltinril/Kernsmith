@@ -378,6 +378,69 @@ public sealed class ResolveFontTests : IDisposable
         Glyphs(second).ShouldBe(Glyphs(expected));
     }
 
+    // ---------------------------------------------------------------
+    // QueryAtlasSizeFromSystem resolves as GenerateFromSystem does
+    // ---------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)] // forced synthetic bold: the regular face
+    public void QueryAtlasSizeFromSystem_RegisteredFamily_EstimatesTheFaceGenerateFromSystemDraws(bool bold, bool forceBold)
+    {
+        var regular = UniqueFont();
+        var boldFace = StyledFont(bold: true);
+        BmFont.RegisterFont(UniqueFamily, regular);
+        BmFont.RegisterFont(UniqueFamily, boldFace, "Bold");
+        FontGeneratorOptions Options() => new() { Size = 32, Bold = bold, ForceSyntheticBold = forceBold, Characters = CharacterSet.Ascii };
+
+        var query = BmFont.QueryAtlasSizeFromSystem(UniqueFamily, Options());
+
+        var face = bold && !forceBold ? boldFace : regular;
+        Size(query).ShouldBe(Size(BmFont.QueryAtlasSize(face, Options())));
+
+        // The glyph area it packed is the area GenerateFromSystem's glyphs take.
+        var options = Options();
+        var generated = BmFont.GenerateFromSystem(UniqueFamily, options);
+        double queriedArea = (double)query.EstimatedEfficiency * query.Width * query.Height;
+        double actualArea = generated.Model.Characters
+            .Where(c => c.Width > 0 && c.Height > 0)
+            .Sum(c => (double)(c.Width + options.Padding.Left + options.Padding.Right + options.Spacing.Horizontal)
+                      * (c.Height + options.Padding.Up + options.Padding.Down + options.Spacing.Vertical));
+        (queriedArea / actualArea).ShouldBeInRange(0.99, 1.01);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void QueryAtlasSizeFromSystem_CollectionFace_LeavesTheCallersFaceIndex(bool registered)
+    {
+        var collection = Woff2TestSupport.BuildTtc(Regular, UniqueFont());
+        var path = Path.Combine(Path.GetTempPath(), $"kernsmith-resolve-{Guid.NewGuid():N}.ttc");
+        File.WriteAllBytes(path, collection);
+        try
+        {
+            if (registered)
+                BmFont.RegisterFont(UniqueFamily, collection, faceIndex: 1);
+            else
+                BmFont.HintFontLocation(UniqueFamily, path, faceIndex: 1);
+            var options = new FontGeneratorOptions { Size = 32, Characters = CharacterSet.Ascii, FaceIndex = 0 };
+
+            var query = BmFont.QueryAtlasSizeFromSystem(UniqueFamily, options);
+
+            options.FaceIndex.ShouldBe(0);
+            var faceOne = new FontGeneratorOptions { Size = 32, Characters = CharacterSet.Ascii, FaceIndex = 1 };
+            Size(query).ShouldBe(Size(BmFont.QueryAtlasSize(collection, faceOne)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static (int Width, int Height, int PageCount, int GlyphCount, float Efficiency) Size(AtlasSizeInfo info) =>
+        (info.Width, info.Height, info.PageCount, info.GlyphCount, info.EstimatedEfficiency);
+
     /// <summary>Claims system-font support, records how the face was loaded, and draws 8x8 blocks.</summary>
     private sealed class LoadSpyRasterizer : IRasterizer
     {
