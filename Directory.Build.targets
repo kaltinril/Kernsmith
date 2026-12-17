@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Microsoft.SourceLink.GitHub (a PrivateAssets build-time dependency from Directory.Build.props)
+    pulls in System.IO.Hashing 11.x, whose buildTransitive targets warn "doesn't support net8.0"
+    on every net8.0 build. Nothing here uses that assembly; SourceLink's MSBuild tasks load their
+    own copy. Directory.Build.targets is imported after NuGet package targets, so this empty
+    target replaces only that one package's check. SuppressTfmSupportBuildWarnings would also
+    silence the same warning from every other package, which a real net8.0 support drop must
+    still raise.
+  -->
+  <Target Name="NETStandardCompatError_System_IO_Hashing_net10_0" />
+
+</Project>
