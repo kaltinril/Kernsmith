@@ -56,7 +56,7 @@ component's upstream `LICENSE`/`COPYING` file. Nothing here is paraphrased.
 | StbTrueTypeSharp | 1.26.13 | Public Domain (`Unlicense`-equivalent) | NuGet (StbTrueType backend) |
 | stb_truetype SDF (`StbTrueTypeSdfVendored.cs`) | n/a (source) | Public Domain / `MIT` | Source in StbTrueType backend |
 | TerraFX.Interop.Windows | 10.0.28000 | `MIT` | NuGet (DirectWrite backend) |
-| MonoGame.Framework.DesktopGL | 3.8.6 | `Ms-PL` | NuGet + native runtime (KernSmith.Ui desktop app) |
+| MonoGame.Framework.DesktopGL | 3.8.6.1 | `Ms-PL` | NuGet + native runtime (KernSmith.Ui desktop app) |
 | SDL2 (bundled by MonoGame DesktopGL) | n/a (native) | `Zlib` | Native binary (UI) |
 | OpenAL Soft (bundled by MonoGame DesktopGL) | 1.24.3 | `LGPL-2.0-or-later` (GNU Library GPL v2) | Native binary (UI) |
 | Gum.MonoGame | 2026.12.2.1 | `MIT` | NuGet (KernSmith.Ui desktop app) |
@@ -170,7 +170,7 @@ dual license). The file already carries an in-source attribution header.
 The following components are under the **Microsoft Public License (Ms-PL)**. The
 full Ms-PL text is reproduced once in [Appendix A.3](#a3-microsoft-public-license-ms-pl).
 
-### MonoGame.Framework.DesktopGL 3.8.6
+### MonoGame.Framework.DesktopGL 3.8.6.1
 - **Project URL:** https://github.com/MonoGame/MonoGame
 - **SPDX:** `Ms-PL` (with a portion under MIT — see below)
 - **Copyright (verbatim, from MonoGame `LICENSE.txt`):**
@@ -221,7 +221,7 @@ reproduced once in [Appendix A.4](#a4-zlib-license).
 ## 7. OpenAL Soft — GNU Library General Public License
 
 - **Name:** OpenAL Soft
-- **Version:** **1.24.3** (bundled by MonoGame.Framework.DesktopGL 3.8.6 via the
+- **Version:** **1.24.3** (bundled by MonoGame.Framework.DesktopGL 3.8.6.1 via the
   `MonoGame.Library.OpenAL` 1.24.3.4 native package)
 - **Project URL:** https://github.com/kcat/openal-soft
 - **SPDX license:** `LGPL-2.0-or-later`
