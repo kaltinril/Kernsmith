@@ -572,6 +572,19 @@ public class FontStructureValidatorTests
         RejectsSimple(CompositeGlyph(3359), "component glyph index");
 
     [Fact]
+    public void RejectedComposite_FailsTheSameWayOnASecondCheck()
+    {
+        // The first failure must not leave the glyph marked as on the current path, or the retry
+        // would blame a component cycle the font does not have.
+        var (font, g) = RobotoWithGlyphs(1, (_, _) => CompositeGlyph(3359), 20);
+        var validator = FontStructureValidator.Validate(font.Bytes, 0);
+
+        string first = Should.Throw<FontParsingException>(() => validator.EnsureGlyph(g[0])).Message;
+        first.ShouldContain("component glyph index", Case.Sensitive);
+        Should.Throw<FontParsingException>(() => validator.EnsureGlyph(g[0])).Message.ShouldBe(first);
+    }
+
+    [Fact]
     public void CompositeContainingItself_IsRejected()
     {
         var (font, g) = RobotoWithGlyphs(1, (ids, _) => CompositeGlyph(ids[0]), 20);

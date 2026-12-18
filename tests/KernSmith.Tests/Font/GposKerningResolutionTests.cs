@@ -34,7 +34,7 @@ public sealed class GposKerningResolutionTests
     [Fact]
     public void ExplicitZeroPairCancelsLaterClassValue()
     {
-        var (font, a, v) = RobotoWithGpos((a, v) => Gpos(
+        var (font, _, _) = RobotoWithGpos((a, v) => Gpos(
             [0], new[] { Format1(a, (v, 0)), Format2(a, v, -50) }));
 
         Kerning(new TtfFontReader().ReadFont(font), 'A', 'V').ShouldBe(0);

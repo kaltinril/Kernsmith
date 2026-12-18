@@ -172,7 +172,7 @@ internal static class StemFitter
                 edge.Hinted = target;
         }
 
-        if (map.Count == 0 && map.BaseShift == 0f)
+        if (map.Count == 0 && map.BaseShift.Equals(0f))
             return null;
 
         return Apply(commands, edges, aliases, map);

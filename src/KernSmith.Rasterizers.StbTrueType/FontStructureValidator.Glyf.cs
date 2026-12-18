@@ -84,7 +84,7 @@ internal sealed partial class FontStructureValidator
                 }
                 catch
                 {
-                    totals = default;
+                    _totals[glyph] = default; // a retry must fail the same way, not as a cycle
                     throw;
                 }
             }

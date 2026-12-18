@@ -308,7 +308,7 @@ internal sealed record LegibilityFeatures(
                                     continue;
                                 // The script composites white over what is there by the glyph's alpha.
                                 int a = g.At(gx, gy), under = pixels[(ty * w) + tx];
-                                pixels[(ty * w) + tx] = (byte)Math.Clamp((int)Math.Round(a + under - (under * a / 255.0)), 0, 255);
+                                pixels[(ty * w) + tx] = (byte)Math.Clamp((int)Math.Round(a + under - ((double)under * a / 255.0)), 0, 255);
                             }
                         }
 

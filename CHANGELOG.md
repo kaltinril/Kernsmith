@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BmFont.ResolveFont(familyName, bold, italic)` returns the font bytes and face index for a family name in the same order as `GenerateFromSystem` (registered fonts, then system fonts), or null when neither has it, so a family name can be passed to `BeginIncremental`, `ResumeIncremental` or any other API that takes font bytes (issue #374). `GenerateFromSystem` resolves through the same code, so the two cannot disagree.
 - `BmFontIncrementalSession.GetFntText()` returns the session's `.fnt` text, as `BmFontResult.FntText` does for a full generation (issue #375).
 
+### Changed
+
+- `KernSmith.Rasterizers.DirectWrite.TerraFX` depends on `TerraFX.Interop.Windows` 10.0.28000 (was 10.0.26100.6). Output is unchanged.
+
 ### Fixed
 
 - `BmFont.GenerateFromSystem` draws a registered font's regular face from its registered bytes on GDI and DirectWrite. It passed the family name to the backend's system-font path instead, so a registered family that is not installed rendered as an OS substitute on GDI (with the registered face's name in the `.fnt`) and threw on DirectWrite. Installed fonts still load by name.

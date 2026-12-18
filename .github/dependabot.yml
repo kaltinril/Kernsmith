@@ -30,6 +30,10 @@ updates:
       time: "06:00"
     target-branch: main
     open-pull-requests-limit: 5
+    ignore:
+      # 11.x needs the .NET 11 runtime (DevServer will not start on 10); the Blazor sample targets net10.0.
+      - dependency-name: "Microsoft.AspNetCore.Components.WebAssembly*"
+        update-types: ["version-update:semver-major"]
     labels:
       - dependencies
       - nuget
