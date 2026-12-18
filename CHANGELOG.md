@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `KernSmith.Rasterizers.DirectWrite.TerraFX` depends on `TerraFX.Interop.Windows` 10.0.28000 (was 10.0.26100.6). Output is unchanged.
+
 ### Fixed
 
 - Documentation: the root and NuGet READMEs and the package description cover `AdditionOverflowPolicy.GrowThenNewPage` and the combined batch atlas, and the NuGet README covers incremental addition; the desktop app README lists Recent Fonts, the Keyboard Shortcuts and About dialogs, View > Reset Layout, preview zoom and UI scaling; the API reference namespace table lists the incremental types. In `reference/`, REF-11 describes Native as a working WASM rasterizer and the FreeType plugin split as done, REF-09 covers Native's `ItalicAngle` and `OutlineMode.Vector`, REF-09 states that FreeType's `FT_Stroker` path is not wired up, and REF-12 states that DirectWrite's color and variable-font methods throw.

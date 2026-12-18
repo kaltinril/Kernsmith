@@ -84,6 +84,23 @@ jobs:
         run: |
           echo '{"microsoft.net.sdk.ios": "26.5.10318/10.0.100"}' > rollback.json
           dotnet workload install ios --from-rollback-file rollback.json
+      # The iossimulator-arm64 Mono runtime pack 10.0.16 ships libmono-component-hot_reload.dylib
+      # with a Developer ID signature whose timestamp and internal signing time disagree, and the
+      # SDK's ad-hoc re-sign (codesign --force --timestamp=none --sign -) then exits 1 with
+      # "timestamps differ by 182 seconds" (dotnet/runtime#139072). A simulator app links Mono
+      # dynamically and re-signs every dylib it copies from the pack, so dropping the pack's
+      # signatures first is safe. Remove this step once the runtime pack is re-signed upstream.
+      - name: Strip iOS simulator runtime pack signatures
+        run: |
+          shopt -s nullglob
+          dylibs=("$DOTNET_ROOT"/packs/Microsoft.NETCore.App.Runtime.Mono.iossimulator-*/*/runtimes/*/native/*.dylib)
+          [ ${#dylibs[@]} -gt 0 ] || { echo "No iOS simulator Mono runtime pack dylibs under $DOTNET_ROOT/packs"; exit 1; }
+          for f in "${dylibs[@]}"; do
+            if codesign -d "$f" >/dev/null 2>&1; then
+              codesign --remove-signature "$f"
+              echo "Removed signature: $f"
+            fi
+          done
       - name: Smoke on iOS simulator
         run: bash tests/KernSmith.PlatformSmoke/run-ios-sim.sh
 
