@@ -68,6 +68,27 @@ session.AddGlyphs("ASDF");
 GlyphAdditionResult result = session.AddGlyphs("Q");
 ```
 
+## Starting from a family name
+
+Sessions take font bytes. `BmFont.ResolveFont` turns a family name into those bytes the way
+`GenerateFromSystem` does: fonts registered with `RegisterFont` first, then system fonts. It
+returns null when neither has the family.
+
+```csharp
+var font = BmFont.ResolveFont("Arial",
+    bold: options.Bold && !options.ForceSyntheticBold,
+    italic: options.Italic && !options.ForceSyntheticItalic)
+    ?? throw new FontParsingException("Arial not found");
+options.FaceIndex = font.FaceIndex;                     // the face within a .ttc
+using var session = BmFont.BeginIncremental(font.Data, options);
+```
+
+Keep `Bold` and `Italic` set as for `GenerateFromSystem`: a face that is itself bold or italic is
+not styled again, and a regular face (the fallback when no styled face exists) is styled
+synthetically. Asking for the regular face when a style is forced synthetic, as above, draws it
+the way `GenerateFromSystem` does. The glyphs then match `GenerateFromSystem`'s. On GDI, a font
+inside a `.ttc` at a face index other than 0 cannot be loaded from bytes; use another backend.
+
 ## How positions are known (important)
 
 You never compute or track a glyph's position — you are told it:
@@ -133,7 +154,14 @@ rectangles — keep incremental atlases glyphs-only.
 
 `session.CurrentModel` materializes the full up-to-date `BmFontModel` on demand (it round-trips
 through the standard formatters/readers like a `Generate` model), for when you want to persist
-the grown font as a `.fnt`.
+the grown font as a `.fnt`. `session.GetFntText()` returns it as `.fnt` text, as
+`BmFontResult.FntText` does. After a single add it has the lines a `Generate` of the same
+characters writes, with the `char`, `kerning` and `kernsmithchar` lines in placement order rather
+than codepoint order; later adds land in the free space, so their positions differ from a full
+generation's. The `page` lines name `{FamilyName}_{index}.png` (or the texture format's
+extension), files a session never writes, so rename them to the files you save; in a shared
+atlas each font names the shared pages after its own family. A resumed session keeps the
+existing model's `info` line and page names.
 
 ## The blit contract
 

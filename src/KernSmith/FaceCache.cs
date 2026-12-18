@@ -24,7 +24,7 @@ namespace KernSmith;
 /// face is kept per font and style, per rasterizer backend and per character set.</para>
 /// <para><b>What is cached:</b> <see cref="BmFont.Generate(string, FontGeneratorOptions?)"/> and
 /// <see cref="BmFont.GenerateFromSystem(string, FontGeneratorOptions?)"/> (including the bold and
-/// italic lookups) and <see cref="BmFont.Generate(byte[], FontGeneratorOptions?, string)"/>, where the
+/// italic lookups, which <see cref="BmFont.ResolveFont"/> shares) and <see cref="BmFont.Generate(byte[], FontGeneratorOptions?, string)"/>, where the
 /// caller supplies the key (the same key must always mean the same bytes; a hit does not read the
 /// array; only <see cref="Clear"/> or <c>Enabled = false</c> drops a keyed entry, since a key is not a
 /// family name; the font's bytes are kept per key, so <see cref="Contains"/> can tell a caller to pass
@@ -42,7 +42,7 @@ public static class FaceCache
     private static readonly object s_lock = new();
     private static readonly Dictionary<string, List<Entry>> s_idle = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, FontLoadResult> s_files = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, (FontLoadResult Font, bool StyledVariant)> s_resolved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, (FontLoadResult Font, bool StyledVariant, bool Registered)> s_resolved = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, byte[]> s_keyedBytes = new(StringComparer.Ordinal);
     private static int s_generation;
     private static volatile bool s_enabled;
@@ -156,24 +156,30 @@ public static class FaceCache
         return data;
     }
 
-    internal static bool TryGetResolved(string key, out FontLoadResult font, out bool styledVariant)
+    /// <summary>
+    /// A cached family resolution. <paramref name="registered"/> keeps a registered face from being
+    /// loaded by family name through a backend's system-font path on a later hit.
+    /// </summary>
+    internal static bool TryGetResolved(string key, out FontLoadResult font, out bool styledVariant, out bool registered)
     {
         if (s_enabled && s_resolved.TryGetValue(key, out var hit))
         {
             font = hit.Font;
             styledVariant = hit.StyledVariant;
+            registered = hit.Registered;
             return true;
         }
 
         font = null!;
         styledVariant = false;
+        registered = false;
         return false;
     }
 
-    internal static void StoreResolved(string key, FontLoadResult font, bool styledVariant)
+    internal static void StoreResolved(string key, FontLoadResult font, bool styledVariant, bool registered)
     {
         if (s_enabled)
-            s_resolved[key] = (font, styledVariant);
+            s_resolved[key] = (font, styledVariant, registered);
     }
 
     /// <summary>A parsed face with its loaded rasterizer, leased to one generation at a time.</summary>

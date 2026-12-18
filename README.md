@@ -331,6 +331,8 @@ BmFont.RegisterFont("Arial", arialBoldItalicData, style: "Bold Italic");
 
 Registered fonts take priority over system fonts. If a registered font is not found, `GenerateFromSystem()` falls back to system font lookup automatically. The Bold/Italic/Bold Italic cascade is also applied -- requesting bold will check for a registered "Bold" style before falling back.
 
+`BmFont.ResolveFont("Arial", bold: true)` returns the bytes and face index that lookup finds (or `null`), for APIs that take font bytes, such as an incremental session.
+
 Remove registrations when no longer needed:
 
 ```csharp

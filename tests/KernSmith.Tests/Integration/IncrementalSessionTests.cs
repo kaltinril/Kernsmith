@@ -846,4 +846,128 @@ public class IncrementalSessionTests
         session.CurrentModel.Pages[0].File.ShouldBe("custom_0.png");
         session.CurrentModel.Pages[1].File.ShouldBe("custom_1.png");
     }
+
+    // ---------------------------------------------------------------
+    // 15. GetFntText: the main font's .fnt text (issue #375).
+    // ---------------------------------------------------------------
+
+    public static TheoryData<string> FntTextConfigs() => new() { "default", "effects", "fractional", "variants", "supersampled" };
+
+    private static FontGeneratorOptions FntTextOptions(string config)
+    {
+        var options = Options();
+        options.Characters = CharacterSet.FromChars("AVTo. ");
+        switch (config)
+        {
+            case "effects":
+                options.Bold = true;
+                options.Outline = 2;
+                options.Padding = new Padding(1, 2, 3, 4);
+                options.Spacing = new Spacing(2, 3);
+                options.ShadowOffsetX = 2;
+                options.FallbackCharacter = '?';
+                options.TextureFormat = TextureFormat.Tga;
+                break;
+            case "fractional":
+                options.FractionalMetrics = true;
+                break;
+            case "variants":
+                options.Variants = new[] { new AtlasVariant("shadow", AtlasVariantKind.ShadowSilhouette, BlurRadius: 2) };
+                break;
+            case "supersampled":
+                options.SuperSampleLevel = 2;
+                break;
+        }
+
+        return options;
+    }
+
+    [Theory]
+    [MemberData(nameof(FntTextConfigs))]
+    public void GetFntText_OneAdd_IsTheGeneratedFntUpToLineOrder(string config)
+    {
+        var fontData = LoadTestFont();
+        var generated = BmFont.Generate(fontData, FntTextOptions(config)).FntText;
+
+        using var session = BmFont.BeginIncremental(fontData, FntTextOptions(config));
+        session.AddGlyphs("AVTo. ");
+        var text = session.GetFntText();
+
+        // Same lines, positions included: only the char, kerning and kernsmithchar lines are
+        // listed in another order (the packing order instead of the codepoint order).
+        Lines(text).ShouldBe(Lines(generated), ignoreOrder: true);
+        Header(text).ShouldBe(Header(generated));
+
+        static string[] Lines(string fnt) => fnt.Split(Environment.NewLine);
+        static string[] Header(string fnt) => [.. Lines(fnt).Where(l =>
+            !l.StartsWith("char ", StringComparison.Ordinal) && !l.StartsWith("kerning ", StringComparison.Ordinal)
+            && !l.StartsWith("kernsmithchar ", StringComparison.Ordinal))];
+    }
+
+    [Fact]
+    public void GetFntText_LaterAdd_DiffersFromAFullGenerateOnlyInPlacement()
+    {
+        var fontData = LoadTestFont();
+        using var session = BmFont.BeginIncremental(fontData, Options());
+        session.AddGlyphs("AV");
+        var before = session.GetFntText();
+        session.AddGlyphs("To");
+        var text = session.GetFntText();
+
+        before.ShouldNotContain($"char id={(int)'T'} ", Case.Sensitive);
+        text.ShouldContain($"char id={(int)'T'} ", Case.Sensitive);
+
+        var options = Options();
+        options.Characters = CharacterSet.FromChars("AVTo");
+        Unplaced(text).ShouldBe(Unplaced(BmFont.Generate(fontData, options).FntText), ignoreOrder: true);
+
+        static string[] Unplaced(string fnt) => [.. fnt.Split(Environment.NewLine)
+            .Select(l => System.Text.RegularExpressions.Regex.Replace(l, @" (x|y|page|scaleW|scaleH|pages)=\d+", ""))];
+    }
+
+    [Fact]
+    public void GetFntText_ParsesBackToTheCurrentModel()
+    {
+        using var session = BmFont.BeginIncremental(LoadTestFont(), Options());
+        session.AddGlyphs("AV");
+        session.AddGlyphs("To");
+
+        var parsed = BmFont.LoadModel(session.GetFntText());
+
+        parsed.Characters.ShouldBe(session.CurrentModel.Characters);
+        parsed.KerningPairs.ShouldBe(session.CurrentModel.KerningPairs);
+        parsed.KerningPairs.ShouldNotBeEmpty();
+        parsed.Common.ShouldBe(session.CurrentModel.Common);
+        parsed.Pages.ShouldBe(session.CurrentModel.Pages);
+    }
+
+    [Fact]
+    public void GetFntText_ResumedSession_KeepsTheExistingInfoAndPageNames()
+    {
+        var fontData = LoadTestFont();
+        var options = Options();
+        options.Characters = CharacterSet.FromChars("AV");
+        var generated = BmFont.Generate(fontData, options);
+        var existing = BmFont.LoadModel(generated.FntText
+            .Replace("face=\"Roboto\"", "face=\"My Face\"", StringComparison.Ordinal)
+            .Replace("file=\"Roboto_0.png\"", "file=\"my_0.png\"", StringComparison.Ordinal));
+
+        using var session = BmFont.ResumeIncremental(fontData, options, existing);
+        session.AddGlyphs("T");
+        var text = session.GetFntText();
+
+        text.ShouldStartWith("info face=\"My Face\" ", Case.Sensitive);
+        text.ShouldContain("page id=0 file=\"my_0.png\"", Case.Sensitive);
+        text.ShouldContain("chars count=3", Case.Sensitive);
+    }
+
+    [Fact]
+    public void GetFntText_AfterDispose_Throws()
+    {
+        var session = BmFont.BeginIncremental(LoadTestFont(), Options());
+        using (session)
+            session.AddGlyphs("A");
+
+        Should.Throw<ObjectDisposedException>(() => session.GetFntText());
+    }
 }

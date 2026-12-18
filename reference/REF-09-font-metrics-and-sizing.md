@@ -521,7 +521,7 @@ The rasterization pipeline differs at every stage: outline interpretation, scan 
 - `FT_GlyphSlot_Embolden(slot)` thickens glyph strokes using strength `ppem/24` (in 26.6 units)
 - At size 72 this is 3px — too aggressive, fills letter counters in heavy fonts like Bauhaus 93
 - Applied after loading, before rendering
-- Only applied when font lacks native bold variant (`style_flags & 0x01 == 0`)
+- Only applied when the face is not bold (`style_flags & FT_STYLE_FLAG_BOLD` (0x02) == 0) or `ForceSyntheticBold` is set
 - KernSmith tries loading bold font variant first; falls back to synthetic
 
 ### Windows GDI
@@ -552,7 +552,7 @@ The rasterization pipeline differs at every stage: outline interpretation, scan 
 - `FT_GlyphSlot_Oblique(slot)` applies a fixed 12-degree shear matrix after glyph loading
 - Shear factor: `tan(12 deg) = 0.2126`
 - Transform matrix: `[1.0, 0.2126; 0.0, 1.0]` (in FreeType 16.16 fixed-point: `0x000036B8`)
-- Only applied when font lacks native italic flag (`style_flags & 0x02 == 0`)
+- Only applied when the face is not italic (`style_flags & FT_STYLE_FLAG_ITALIC` (0x01) == 0) or `ForceSyntheticItalic` is set
 - Angle is NOT configurable in FreeType
 
 ### Native

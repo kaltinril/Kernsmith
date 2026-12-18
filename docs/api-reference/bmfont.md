@@ -30,7 +30,7 @@ from the same face. Output is identical on or off.
 | `FaceCache.Contains(key)` | True when the cache holds the font for a `Generate(byte[], options, faceCacheKey)` key; pass `null` bytes then to skip reading the file (null with nothing cached throws `InvalidOperationException`). |
 | `FaceCache.Clear()` | Drops everything cached. `RegisterFont`, `UnregisterFont`, `ClearRegisteredFonts` and `HintFontLocation` drop the affected family. |
 
-It covers `Generate(path)`, `GenerateFromSystem` and the keyed `Generate(byte[], options, faceCacheKey)`,
+It covers `Generate(path)`, `GenerateFromSystem` (and `ResolveFont`, which shares its font lookup) and the keyed `Generate(byte[], options, faceCacheKey)`,
 where the same key must always mean the same bytes (a hit does not read the array; only `Clear()` or
 disabling the cache drops a keyed entry). `Generate(byte[])` without a key, variation axes, color
 palettes, a custom rasterizer or reader, and incremental sessions are never cached. Each cached face
@@ -105,7 +105,7 @@ These estimate the atlas dimensions and page count from each glyph's metrics, wi
 |--------|-------------|
 | `QueryAtlasSize(byte[] fontData, FontGeneratorOptions? options = null)` | Estimate from raw bytes. |
 | `QueryAtlasSize(string fontPath, FontGeneratorOptions? options = null)` | Estimate from a file. |
-| `QueryAtlasSizeFromSystem(string fontFamily, FontGeneratorOptions? options = null)` | Estimate from a system font. |
+| `QueryAtlasSizeFromSystem(string fontFamily, FontGeneratorOptions? options = null)` | Estimate from a family name, resolved as `GenerateFromSystem` resolves it (registered fonts first, the styled face `Bold`/`Italic` select). |
 
 Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 `EstimatedEfficiency`).
@@ -124,17 +124,22 @@ Each returns an `AtlasSizeInfo` (`Width`, `Height`, `PageCount`, `GlyphCount`,
 
 `BatchOptions.AtlasMode = BatchAtlasMode.Combined` packs every job into one shared atlas, returned in `BatchResult.SharedPages` and capped by `CombinedMaxTextureWidth`/`CombinedMaxTextureHeight` (default 4096). All jobs must use the same `TextureFormat`; channel packing is not supported. The default, `Separate`, gives each font its own atlas.
 
+A job's `SystemFont` is resolved by `FontCache.LoadSystemFont` to the family's regular face, registered fonts first, then system fonts.
+
 ## Font registration
 
 On platforms without system font access (e.g. Blazor WASM, containers), register raw font
-data so `GenerateFromSystem` can resolve it by family name. Registered fonts take priority
-over system fonts.
+data so `GenerateFromSystem`, `QueryAtlasSizeFromSystem` and `GenerateBatch` jobs that set
+`SystemFont` can resolve it by family name. Registered fonts take priority
+over system fonts, and are always drawn from their bytes: GDI and DirectWrite load a regular face
+by family name through the operating system only when it came from the installed fonts.
 
 | Method | Description |
 |--------|-------------|
 | `RegisterFont(string familyName, byte[] fontData, string? style = null, int faceIndex = 0)` | Register raw font bytes under a family name (and optional style such as `"Bold"`). |
 | `UnregisterFont(string familyName, string? style = null)` | Remove a previously registered font. Returns `true` if one was removed. |
 | `ClearRegisteredFonts()` | Remove all registered fonts. |
+| `ResolveFont(string familyName, bool bold = false, bool italic = false)` | The `FontLoadResult` (bytes and face index) `GenerateFromSystem` would use for that family and style, registered fonts first, or `null` when neither the registry nor the system has it. For byte-taking APIs such as `BeginIncremental`; see [Starting from a family name](../core/incremental-glyph-addition.md#starting-from-a-family-name). |
 
 ```csharp
 BmFont.RegisterFont("MyFont", fontBytes);
