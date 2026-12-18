@@ -80,8 +80,9 @@ public class NativeWordSpacingTests
         using var native = Load();
         var space = native.RasterizeGlyph(' ', Options(RobotoCell(12), AntiAliasMode.None) with { FractionalMetrics = true })!;
         var f = space.Fractional.ShouldNotBeNull();
-        f.AdvanceDelta.ShouldBe(1f);
-        (Math.Round(f.Advance, MidpointRounding.AwayFromZero) + f.AdvanceDelta.Value).ShouldBe(space.Metrics.Advance);
+        float delta = f.AdvanceDelta.ShouldNotBeNull();
+        delta.ShouldBe(1f);
+        (Math.Round(f.Advance, MidpointRounding.AwayFromZero) + delta).ShouldBe(space.Metrics.Advance);
 
         var unhinted = native.RasterizeGlyph(' ', Options(RobotoCell(12), AntiAliasMode.None, HintLevel.None) with { FractionalMetrics = true })!;
         unhinted.Fractional!.Value.AdvanceDelta.ShouldBeNull();

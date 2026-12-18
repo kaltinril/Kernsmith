@@ -52,7 +52,7 @@ internal sealed record QualityStats(
 
                     int gx = Sample(g, x + 1, y) - Sample(g, x - 1, y);
                     int gy = Sample(g, x, y + 1) - Sample(g, x, y - 1);
-                    gradientSum += Math.Sqrt((gx * gx) + (gy * gy)) / 2.0;
+                    gradientSum += Math.Sqrt(((double)gx * gx) + ((double)gy * gy)) / 2.0;
                 }
             }
         }

@@ -49,7 +49,7 @@ internal sealed class IdealFont
     {
         var font = GeneratedFont.Generate(fontData, new FontGeneratorOptions
         {
-            Size = size * factor,
+            Size = (float)size * factor,
             Characters = characters,
             Backend = RasterizerBackend.Native,
             AntiAlias = AntiAliasMode.Grayscale,

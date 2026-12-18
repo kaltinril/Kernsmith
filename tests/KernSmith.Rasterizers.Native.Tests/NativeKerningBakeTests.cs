@@ -123,7 +123,7 @@ public class NativeKerningBakeTests
         var glyphs = native.RasterizeAll(Ascii.Select(c => (int)c).ToList(), options).ToDictionary(g => g.Codepoint);
         var adjustments = native.GetKerningAdjustments(options)!;
 
-        adjustments.ShouldAllBe(a => a.Amount != 0f);
+        adjustments.ShouldAllBe(a => !a.Amount.Equals(0f));
         adjustments.ShouldNotContain(a => char.IsAsciiDigit((char)a.LeftCodepoint) && char.IsAsciiDigit((char)a.RightCodepoint));
         adjustments.ShouldNotContain(a => a.LeftCodepoint == ' ' || a.RightCodepoint == ' ');
         foreach (var a in adjustments.Where(a => a.Amount < 0f))

@@ -80,7 +80,7 @@ internal static class DeterministicMath
     {
         if (double.IsNaN(x) || x < 0)
             return double.NaN;
-        if (x == 0)
+        if (x.Equals(0.0))
             return double.NegativeInfinity;
         if (double.IsPositiveInfinity(x))
             return double.PositiveInfinity;
@@ -134,7 +134,7 @@ internal static class DeterministicMath
     /// up to the overflow threshold.</remarks>
     public static double Pow(double x, double y)
     {
-        if (y == 0 || x == 1)
+        if (y.Equals(0.0) || x.Equals(1.0))
             return 1;
         if (double.IsNaN(x) || double.IsNaN(y))
             return double.NaN;
@@ -142,15 +142,15 @@ internal static class DeterministicMath
         if (double.IsInfinity(y))
         {
             double magnitude = Math.Abs(x);
-            if (magnitude == 1)
+            if (magnitude.Equals(1.0))
                 return 1;
             return (magnitude < 1) == (y < 0) ? double.PositiveInfinity : 0;
         }
 
-        bool integerExponent = y == Math.Floor(y);
+        bool integerExponent = y.Equals(Math.Floor(y));
         bool oddExponent = integerExponent && Math.Abs(y) < 9007199254740992.0 && ((long)y & 1) != 0;
 
-        if (x == 0)
+        if (x.Equals(0.0))
         {
             bool negativeZero = double.IsNegative(x);
             if (y < 0)
@@ -176,7 +176,7 @@ internal static class DeterministicMath
             sign = oddExponent ? -1 : 1;
         }
 
-        if (y == 1)
+        if (y.Equals(1.0))
             return sign * x;
 
         // Small integer powers by repeated squaring: exact where the result is representable
@@ -207,7 +207,7 @@ internal static class DeterministicMath
     {
         if (!double.IsFinite(x))
             return double.NaN;
-        if (x == 0)
+        if (x.Equals(0.0))
             return x; // keeps the sign of zero, which the reduction would lose
 
         var (r, quadrant) = ReduceToQuarterTurn(x);
@@ -241,7 +241,7 @@ internal static class DeterministicMath
     {
         if (!double.IsFinite(x))
             return double.NaN;
-        if (x == 0)
+        if (x.Equals(0.0))
             return x;
 
         var (r, quadrant) = ReduceToQuarterTurn(x);
@@ -291,9 +291,9 @@ internal static class DeterministicMath
         if (double.IsNaN(x) || double.IsNaN(y))
             return double.NaN;
 
-        if (y == 0)
-            return x > 0 || (x == 0 && !double.IsNegative(x)) ? Math.CopySign(0, y) : Math.CopySign(Pi, y);
-        if (x == 0)
+        if (y.Equals(0.0))
+            return x > 0 || (x.Equals(0.0) && !double.IsNegative(x)) ? Math.CopySign(0, y) : Math.CopySign(Pi, y);
+        if (x.Equals(0.0))
             return Math.CopySign(HalfPi, y);
 
         if (double.IsInfinity(x))
@@ -318,9 +318,9 @@ internal static class DeterministicMath
     {
         if (double.IsNaN(x) || x > 1 || x < -1)
             return double.NaN;
-        if (x == 1)
+        if (x.Equals(1.0))
             return 0;
-        if (x == -1)
+        if (x.Equals(-1.0))
             return Pi;
 
         return 2 * Atan(Math.Sqrt((1 - x) / (1 + x)));
@@ -384,7 +384,7 @@ internal static class DeterministicMath
         {
             value *= 2.2250738585072014e-308; // 2^-1022
             power += 1022;
-            if (value == 0)
+            if (value.Equals(0.0))
                 return value;
         }
 
