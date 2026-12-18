@@ -965,8 +965,8 @@ public class IncrementalSessionTests
     public void GetFntText_AfterDispose_Throws()
     {
         var session = BmFont.BeginIncremental(LoadTestFont(), Options());
-        session.AddGlyphs("A");
-        session.Dispose();
+        using (session)
+            session.AddGlyphs("A");
 
         Should.Throw<ObjectDisposedException>(() => session.GetFntText());
     }
