@@ -50,7 +50,7 @@ python tests/bmfont-compare/regression_check.py [options]
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--base` | `main` | Base branch for baseline generation |
-| `--branch` | current branch | Feature branch to test |
+| `--branch` | current branch (the commit SHA on a detached HEAD) | Feature branch to test |
 | `--output` | `tests/bmfont-compare/output` | Output directory |
 | `--tolerance` | `0` | Per-channel pixel tolerance |
 | `--skip-generate` | off | Skip generation, only run diff |

@@ -300,5 +300,39 @@ class RegressionCheckTests(unittest.TestCase):
             ["freetype", "native"])
 
 
+class CurrentBranchTests(unittest.TestCase):
+    """get_current_branch names what `git checkout` must return to after the run."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        self._cwd = Path.cwd()
+        for args in (["init", "-q", "-b", "feature"],
+                     ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                      "--allow-empty", "-m", "c"]):
+            subprocess.run(["git", "-C", str(self.repo), *args], check=True)
+
+    def tearDown(self):
+        import os
+        os.chdir(self._cwd)
+        self._tmp.cleanup()
+
+    def _git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_on_a_branch_it_is_the_branch_name(self):
+        import os
+        os.chdir(self.repo)
+        self.assertEqual(regression_check.get_current_branch(), "feature")
+
+    def test_on_a_detached_head_it_is_the_commit_sha(self):
+        import os
+        sha = self._git("rev-parse", "HEAD")
+        self._git("checkout", "-q", "--detach")
+        os.chdir(self.repo)
+        self.assertEqual(regression_check.get_current_branch(), sha)
+
+
 if __name__ == "__main__":
     unittest.main()
